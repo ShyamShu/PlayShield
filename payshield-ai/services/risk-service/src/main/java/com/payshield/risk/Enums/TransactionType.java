@@ -2,9 +2,8 @@ package com.payshield.risk.Enums;
 
 
 public enum TransactionType {
-    PAYMENT,
+    PURCHASE,
     REFUND,
     TRANSFER,
-    WITHDRAWAL,
-    DEPOSIT
+    WITHDRAWAL
 }

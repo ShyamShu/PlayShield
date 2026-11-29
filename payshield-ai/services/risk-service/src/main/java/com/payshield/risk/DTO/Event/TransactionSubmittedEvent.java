@@ -7,29 +7,19 @@ public record TransactionSubmittedEvent(
 
         UUID eventId,
 
-        UUID transactionId,
+        String eventType,
 
-        String customerRef,
+        Integer schemaVersion,
 
-        String merchantRef,
+        String aggregateType,
 
-        String amount,
-
-        String currency,
-
-        String transactionType,
-
-        String paymentStatus,
-
-        String channel,
-
-        String deviceRef,
-
-        Instant occurredAt,
+        UUID aggregateId,
 
         String correlationId,
 
-        Integer schemaVersion
+        Instant createdAt,
+
+        TransactionSubmittedPayload payload
 
 ) {
 }

@@ -2,10 +2,12 @@ package com.payshield.risk.Entity;
 
 
 import java.math.BigDecimal;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import com.payshield.risk.Enums.PaymentChannel;
 import com.payshield.risk.Enums.PaymentStatus;
@@ -22,6 +24,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 @Entity
@@ -61,7 +64,9 @@ public class TransactionHistory {
     private BigDecimal amount;
 
     @NotBlank
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Size(min = 3, max = 3)
+    @Pattern(regexp = "^[A-Z]{3}$")
     @Column(name = "currency", nullable = false, length = 3)
     private String currency;
 
@@ -86,15 +91,15 @@ public class TransactionHistory {
 
     @NotNull
     @Column(name = "occurred_at", nullable = false)
-    private OffsetDateTime occurredAt;
+    private Instant occurredAt;
 
     @NotNull
     @Column(name = "event_created_at", nullable = false)
-    private OffsetDateTime eventCreatedAt;
+    private Instant eventCreatedAt;
 
     @CreationTimestamp
     @Column(name = "received_at", nullable = false, updatable = false)
-    private OffsetDateTime receivedAt;
+    private Instant receivedAt;
 
     public TransactionHistory() {
     }
@@ -110,8 +115,8 @@ public class TransactionHistory {
             PaymentStatus paymentStatus,
             PaymentChannel channel,
             String deviceRef,
-            OffsetDateTime occurredAt,
-            OffsetDateTime eventCreatedAt) {
+            Instant occurredAt,
+            Instant eventCreatedAt) {
 
         this.transactionId = transactionId;
         this.eventId = eventId;
@@ -207,27 +212,27 @@ public class TransactionHistory {
         this.deviceRef = deviceRef;
     }
 
-    public OffsetDateTime getOccurredAt() {
+    public Instant getOccurredAt() {
         return occurredAt;
     }
 
-    public void setOccurredAt(OffsetDateTime occurredAt) {
+    public void setOccurredAt(Instant occurredAt) {
         this.occurredAt = occurredAt;
     }
 
-    public OffsetDateTime getEventCreatedAt() {
+    public Instant getEventCreatedAt() {
         return eventCreatedAt;
     }
 
-    public void setEventCreatedAt(OffsetDateTime eventCreatedAt) {
+    public void setEventCreatedAt(Instant eventCreatedAt) {
         this.eventCreatedAt = eventCreatedAt;
     }
 
-    public OffsetDateTime getReceivedAt() {
+    public Instant getReceivedAt() {
         return receivedAt;
     }
 
-    public void setReceivedAt(OffsetDateTime receivedAt) {
+    public void setReceivedAt(Instant receivedAt) {
         this.receivedAt = receivedAt;
     }
 }
