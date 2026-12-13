@@ -1,3 +1,4 @@
+
 package com.payshield.risk.Event.Consumer;
 
 import org.slf4j.Logger;
@@ -6,8 +7,10 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 import com.payshield.risk.DTO.Event.TransactionSubmittedEvent;
+import com.payshield.risk.Exceptions.event.InvalidTransactionEventException;
 import com.payshield.risk.Services.TransactionIngestionService;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -22,6 +25,7 @@ public class TransactionEventConsumer {
     public TransactionEventConsumer(
             ObjectMapper objectMapper,
             TransactionIngestionService ingestionService) {
+
         this.objectMapper = objectMapper;
         this.ingestionService = ingestionService;
     }
@@ -32,11 +36,24 @@ public class TransactionEventConsumer {
     )
     public void consume(String message) {
 
-        TransactionSubmittedEvent event =
-                objectMapper.readValue(
-                        message,
-                        TransactionSubmittedEvent.class
-                );
+        final TransactionSubmittedEvent event;
+
+        try {
+            event = objectMapper.readValue(
+                    message,
+                    TransactionSubmittedEvent.class
+            );
+        } catch (JacksonException exception) {
+
+            log.error(
+                    "Invalid transaction event JSON. Message cannot be deserialized."
+            );
+
+            throw new InvalidTransactionEventException(
+                    "Invalid transaction event JSON",
+                    exception
+            );
+        }
 
         log.info(
                 "Received transaction event. eventId={}, transactionId={}",
@@ -46,6 +63,8 @@ public class TransactionEventConsumer {
                         : event.payload().transactionId()
         );
 
+        // Important: do not catch processing exceptions here.
+        // They must propagate to Spring Kafka's error handler.
         ingestionService.process(event);
     }
 }
