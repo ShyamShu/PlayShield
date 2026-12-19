@@ -5,8 +5,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Currency;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -52,25 +50,6 @@ public class OutboxEventService {
         return outboxEventRepository.save(event);
     }
 
-    private Map<String, Object> buildPayload(
-            Transaction transaction) {
-
-        Map<String, Object> payload = new LinkedHashMap<>();
-
-        payload.put("transactionId", transaction.getId());
-        payload.put("customerRef", transaction.getCustomerRef());
-        payload.put("merchantRef", transaction.getMerchantRef());
-        payload.put("amount", transaction.getAmount());
-        payload.put("currency", transaction.getCurrency());
-        payload.put("transactionType", transaction.getTransactionType());
-        payload.put("paymentStatus", transaction.getPaymentStatus());
-        payload.put("channel", transaction.getChannel());
-        payload.put("deviceRef", transaction.getDeviceRef());
-        payload.put("occurredAt", transaction.getOccurredAt());
-        payload.put("submittedBy", transaction.getSubmittedBy());
-
-        return payload;
-    }
     @Transactional
     public void markPublished(UUID eventId) {
 
