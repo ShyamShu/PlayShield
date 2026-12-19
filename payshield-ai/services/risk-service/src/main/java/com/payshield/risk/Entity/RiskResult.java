@@ -1,9 +1,9 @@
+
 package com.payshield.risk.Entity;
 
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
-import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
@@ -98,9 +98,9 @@ public class RiskResult {
     @Column(name = "correlation_id", length = 64)
     private String correlationId;
 
-    @CreationTimestamp
+    @NotNull
     @Column(name = "evaluated_at", nullable = false, updatable = false)
-    private OffsetDateTime evaluatedAt;
+    private Instant evaluatedAt;
 
     public RiskResult() {
     }
@@ -121,10 +121,16 @@ public class RiskResult {
         this.score = score;
         this.category = category;
         this.rulesetVersion = rulesetVersion;
+
         this.limitations = limitations != null
                 ? limitations
                 : JsonNodeFactory.instance.arrayNode();
+
         this.correlationId = correlationId;
+
+        // Initialize immediately so the timestamp is available
+        // before Hibernate executes the INSERT statement.
+        this.evaluatedAt = Instant.now();
     }
 
     public UUID getId() {
@@ -188,7 +194,9 @@ public class RiskResult {
     }
 
     public void setLimitations(JsonNode limitations) {
-        this.limitations = limitations;
+        this.limitations = limitations != null
+                ? limitations
+                : JsonNodeFactory.instance.arrayNode();
     }
 
     public String getCorrelationId() {
@@ -199,11 +207,11 @@ public class RiskResult {
         this.correlationId = correlationId;
     }
 
-    public OffsetDateTime getEvaluatedAt() {
+    public Instant getEvaluatedAt() {
         return evaluatedAt;
     }
 
-    public void setEvaluatedAt(OffsetDateTime evaluatedAt) {
+    public void setEvaluatedAt(Instant evaluatedAt) {
         this.evaluatedAt = evaluatedAt;
     }
 }
