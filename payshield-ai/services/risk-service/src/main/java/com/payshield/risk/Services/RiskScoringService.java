@@ -1,6 +1,7 @@
 
 package com.payshield.risk.Services;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -10,14 +11,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.payshield.risk.DTO.Event.RiskEvaluatedEvent;
+import com.payshield.risk.DTO.Event.RiskEvaluatedPayload;
 import com.payshield.risk.DTO.Risk.RuleEvaluationResult;
+import com.payshield.risk.Entity.OutboxEvent;
 import com.payshield.risk.Entity.RiskResult;
 import com.payshield.risk.Entity.RuleVersion;
 import com.payshield.risk.Entity.RulesetVersion;
 import com.payshield.risk.Entity.TransactionHistory;
 import com.payshield.risk.Entity.TriggeredRule;
 import com.payshield.risk.Enums.RiskCategory;
+import com.payshield.risk.Repository.OutboxEventRepository;
 import com.payshield.risk.Repository.RiskResultRepository;
 import com.payshield.risk.Repository.RuleVersionRepository;
 import com.payshield.risk.Repository.RulesetVersionRepository;
@@ -39,13 +46,18 @@ public class RiskScoringService {
     private final HighValueRuleEvaluator highValueRuleEvaluator;
     private final VelocityRuleEvaluator velocityRuleEvaluator;
 
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
+
     public RiskScoringService(
             RiskResultRepository riskResultRepository,
             TriggeredRuleRepository triggeredRuleRepository,
             RulesetVersionRepository rulesetVersionRepository,
             RuleVersionRepository ruleVersionRepository,
             HighValueRuleEvaluator highValueRuleEvaluator,
-            VelocityRuleEvaluator velocityRuleEvaluator) {
+            VelocityRuleEvaluator velocityRuleEvaluator,
+            OutboxEventRepository outboxEventRepository,
+            ObjectMapper objectMapper) {
 
         this.riskResultRepository = riskResultRepository;
         this.triggeredRuleRepository = triggeredRuleRepository;
@@ -53,6 +65,8 @@ public class RiskScoringService {
         this.ruleVersionRepository = ruleVersionRepository;
         this.highValueRuleEvaluator = highValueRuleEvaluator;
         this.velocityRuleEvaluator = velocityRuleEvaluator;
+        this.outboxEventRepository = outboxEventRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -240,6 +254,8 @@ public class RiskScoringService {
         );
 
         // 9. Persist all triggered rules.
+        List<TriggeredRule> rulesToSave = new ArrayList<>();
+
         for (RuleEvaluationResult result : triggeredResults) {
 
             RuleVersion ruleVersion = result.ruleVersion();
@@ -252,21 +268,32 @@ public class RiskScoringService {
                     result.evidence()
             );
 
-            triggeredRuleRepository.save(triggeredRule);
-
-            log.info(
-                    "Triggered rule saved. ruleCode={}, points={}",
-                    ruleVersion.getRuleDefinition().getCode(),
-                    ruleVersion.getPoints()
-            );
+            rulesToSave.add(triggeredRule);
         }
+
+        List<TriggeredRule> savedTriggeredRules =
+                triggeredRuleRepository.saveAll(rulesToSave);
+
+        log.info(
+                "Triggered rules saved. transactionId={}, count={}",
+                transaction.getTransactionId(),
+                savedTriggeredRules.size()
+        );
+
+        // 10. Create and persist the risk evaluated event.
+        createRiskEvaluatedOutboxEvent(
+                transaction,
+                riskResult,
+                savedTriggeredRules,
+                correlationId
+        );
 
         log.info(
                 "Risk scoring completed. transactionId={}, score={}, category={}, triggeredRules={}",
                 transaction.getTransactionId(),
                 totalScore,
                 category,
-                triggeredResults.size()
+                savedTriggeredRules.size()
         );
 
         return riskResult;
@@ -320,5 +347,83 @@ public class RiskScoringService {
         }
 
         return RiskCategory.LOW;
+    }
+
+    private void createRiskEvaluatedOutboxEvent(
+            TransactionHistory transaction,
+            RiskResult riskResult,
+            List<TriggeredRule> triggeredRules,
+            String correlationId) {
+
+        // 1. Generate unique event ID.
+        UUID eventId = UUID.randomUUID();
+
+        // 2. Create triggered rule payloads.
+        List<RiskEvaluatedPayload.TriggeredRulePayload> rulePayloads =
+                triggeredRules.stream()
+                        .map(rule ->
+                                new RiskEvaluatedPayload.TriggeredRulePayload(
+                                        rule.getRuleDefinition().getCode(),
+                                        rule.getSeverity().name(),
+                                        rule.getPoints()
+                                )
+                        )
+                        .toList();
+
+        // 3. Capture event creation time.
+        Instant now = Instant.now();
+
+        // 4. Create business payload.
+        RiskEvaluatedPayload payload = new RiskEvaluatedPayload(
+                riskResult.getTransactionId(),
+                riskResult.getSourceEventId(),
+                riskResult.getId(),
+                riskResult.getCustomerRef(),
+                riskResult.getScore(),
+                riskResult.getCategory().name(),
+                riskResult.getRulesetVersion().getVersionNo(),
+                now,
+                rulePayloads
+        );
+
+        // 5. Create event envelope.
+        RiskEvaluatedEvent event = new RiskEvaluatedEvent(
+                eventId,
+                "RISK_EVALUATED",
+                1,
+                "TRANSACTION",
+                transaction.getTransactionId(),
+                correlationId,
+                now,
+                payload
+        );
+
+        // 6. Convert event into Jackson 2 JSON tree.
+        JsonNode eventJson = objectMapper.valueToTree(event);
+
+        // 7. Create outbox entity.
+        OutboxEvent outboxEvent = new OutboxEvent(
+                "TRANSACTION",
+                transaction.getTransactionId(),
+                transaction.getCustomerRef(),
+                "RISK_EVALUATED",
+                1,
+                correlationId,
+                eventJson
+        );
+
+        // 8. Use the same ID for the outbox row and event envelope.
+        outboxEvent.setId(eventId);
+
+        // 9. Persist outbox event.
+        outboxEventRepository.save(outboxEvent);
+
+        log.info(
+                "Risk evaluated event added to outbox. eventId={}, transactionId={}, score={}, category={}",
+                eventId,
+                transaction.getTransactionId(),
+                riskResult.getScore(),
+                riskResult.getCategory()
+        );
     }
 }

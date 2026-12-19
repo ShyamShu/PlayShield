@@ -1,25 +1,30 @@
+
 package com.payshield.risk.Entity;
 
-
-import com.fasterxml.jackson.databind.JsonNode;
-
-import jakarta.persistence.*;
-import jakarta.validation.constraints.*;
+import java.time.Instant;
+import java.util.UUID;
 
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.UuidGenerator;
 import org.hibernate.type.SqlTypes;
 
-import java.time.OffsetDateTime;
-import java.util.UUID;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "outbox_events")
 public class OutboxEvent {
 
     @Id
-    @UuidGenerator
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
 
@@ -58,15 +63,27 @@ public class OutboxEvent {
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+    private Instant createdAt;
 
     @Column(name = "published_at")
-    private OffsetDateTime publishedAt;
+    private Instant publishedAt;
 
     @NotNull
     @PositiveOrZero
     @Column(name = "attempts", nullable = false)
     private Integer attempts = 0;
+
+    @Column(name = "claim_token")
+    private UUID claimToken;
+
+    @Column(name = "claimed_until")
+    private Instant claimedUntil;
+
+    @Column(name = "next_attempt_at", nullable = false)
+    private Instant nextAttemptAt;
+
+    @Column(name = "last_error", length = 2000)
+    private String lastError;
 
     public OutboxEvent() {
     }
@@ -78,8 +95,8 @@ public class OutboxEvent {
             String eventType,
             Integer schemaVersion,
             String correlationId,
-            JsonNode payload) {
-
+            JsonNode payload
+    ) {
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
         this.partitionKey = partitionKey;
@@ -102,79 +119,83 @@ public class OutboxEvent {
         return aggregateType;
     }
 
-    public void setAggregateType(String aggregateType) {
-        this.aggregateType = aggregateType;
-    }
-
     public UUID getAggregateId() {
         return aggregateId;
-    }
-
-    public void setAggregateId(UUID aggregateId) {
-        this.aggregateId = aggregateId;
     }
 
     public String getPartitionKey() {
         return partitionKey;
     }
 
-    public void setPartitionKey(String partitionKey) {
-        this.partitionKey = partitionKey;
-    }
-
     public String getEventType() {
         return eventType;
-    }
-
-    public void setEventType(String eventType) {
-        this.eventType = eventType;
     }
 
     public Integer getSchemaVersion() {
         return schemaVersion;
     }
 
-    public void setSchemaVersion(Integer schemaVersion) {
-        this.schemaVersion = schemaVersion;
-    }
-
     public String getCorrelationId() {
         return correlationId;
-    }
-
-    public void setCorrelationId(String correlationId) {
-        this.correlationId = correlationId;
     }
 
     public JsonNode getPayload() {
         return payload;
     }
 
-    public void setPayload(JsonNode payload) {
-        this.payload = payload;
-    }
-
-    public OffsetDateTime getCreatedAt() {
+    public Instant getCreatedAt() {
         return createdAt;
     }
 
-    public void setCreatedAt(OffsetDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public OffsetDateTime getPublishedAt() {
+    public Instant getPublishedAt() {
         return publishedAt;
-    }
-
-    public void setPublishedAt(OffsetDateTime publishedAt) {
-        this.publishedAt = publishedAt;
     }
 
     public Integer getAttempts() {
         return attempts;
     }
 
+    public void setPublishedAt(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
     public void setAttempts(Integer attempts) {
         this.attempts = attempts;
+    }
+
+    public void incrementAttempts() {
+        this.attempts++;
+    }
+
+    public UUID getClaimToken() {
+        return claimToken;
+    }
+
+    public void setClaimToken(UUID claimToken) {
+        this.claimToken = claimToken;
+    }
+
+    public Instant getClaimedUntil() {
+        return claimedUntil;
+    }
+
+    public void setClaimedUntil(Instant claimedUntil) {
+        this.claimedUntil = claimedUntil;
+    }
+
+    public Instant getNextAttemptAt() {
+        return nextAttemptAt;
+    }
+
+    public void setNextAttemptAt(Instant nextAttemptAt) {
+        this.nextAttemptAt = nextAttemptAt;
+    }
+
+    public String getLastError() {
+        return lastError;
+    }
+
+    public void setLastError(String lastError) {
+        this.lastError = lastError;
     }
 }

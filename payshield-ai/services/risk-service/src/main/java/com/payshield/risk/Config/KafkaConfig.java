@@ -3,6 +3,7 @@ package com.payshield.risk.Config;
 
 import java.time.Duration;
 
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
@@ -25,6 +26,15 @@ public class KafkaConfig {
 
     private static final Logger log =
             LoggerFactory.getLogger(KafkaConfig.class);
+            
+    @Bean
+    public NewTopic riskEvaluatedTopic() {
+
+        return TopicBuilder.name("risk-evaluated")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 
     @Bean
     public org.apache.kafka.clients.admin.NewTopic transactionSubmittedDlt(
