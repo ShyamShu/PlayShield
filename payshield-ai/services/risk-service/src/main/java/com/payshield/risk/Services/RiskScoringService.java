@@ -365,25 +365,40 @@ public class RiskScoringService {
                                 new RiskEvaluatedPayload.TriggeredRulePayload(
                                         rule.getRuleDefinition().getCode(),
                                         rule.getSeverity().name(),
-                                        rule.getPoints()
+                                        rule.getPoints(),
+                                        rule.getEvidence()
                                 )
                         )
                         .toList();
 
-        // 3. Capture event creation time.
+        // 3. Capture event creation time separately from evaluation time.
         Instant now = Instant.now();
 
-        // 4. Create business payload.
+        RiskEvaluatedPayload.TransactionSnapshot transactionSnapshot =
+                new RiskEvaluatedPayload.TransactionSnapshot(
+                        transaction.getMerchantRef(),
+                        transaction.getAmount().toPlainString(),
+                        transaction.getCurrency(),
+                        transaction.getTransactionType().name(),
+                        transaction.getPaymentStatus().name(),
+                        transaction.getChannel().name(),
+                        transaction.getDeviceRef(),
+                        transaction.getOccurredAt()
+                );
+
+        // 4. Create business payload from persisted decision and transaction projection.
         RiskEvaluatedPayload payload = new RiskEvaluatedPayload(
                 riskResult.getTransactionId(),
                 riskResult.getSourceEventId(),
                 riskResult.getId(),
                 riskResult.getCustomerRef(),
+                transactionSnapshot,
                 riskResult.getScore(),
                 riskResult.getCategory().name(),
                 riskResult.getRulesetVersion().getVersionNo(),
-                now,
-                rulePayloads
+                riskResult.getEvaluatedAt().toInstant(),
+                rulePayloads,
+                riskResult.getLimitations()
         );
 
         // 5. Create event envelope.
