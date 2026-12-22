@@ -6,8 +6,13 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.payshield.investigation.Enums.ActorType;
+import com.payshield.investigation.Enums.AuditAction;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -30,11 +35,13 @@ public class AuditEvent {
     @Column(name = "actor_id")
     private UUID actorId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "actor_type", nullable = false, length = 10)
-    private String actorType;
+    private ActorType actorType;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "action", nullable = false, length = 50)
-    private String action;
+    private AuditAction action;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "details", nullable = false, columnDefinition = "jsonb")
@@ -51,8 +58,8 @@ public class AuditEvent {
     public AuditEvent(
             InvestigationCase investigationCase,
             UUID actorId,
-            String actorType,
-            String action,
+            ActorType actorType,
+            AuditAction action,
             JsonNode details,
             String correlationId) {
 
@@ -69,9 +76,41 @@ public class AuditEvent {
     public UUID getId() { return id; }
     public InvestigationCase getInvestigationCase() { return investigationCase; }
     public UUID getActorId() { return actorId; }
-    public String getActorType() { return actorType; }
-    public String getAction() { return action; }
+    public ActorType getActorType() { return actorType; }
+    public AuditAction getAction() { return action; }
     public JsonNode getDetails() { return details; }
     public String getCorrelationId() { return correlationId; }
     public Instant getOccurredAt() { return occurredAt; }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public void setInvestigationCase(InvestigationCase investigationCase) {
+        this.investigationCase = investigationCase;
+    }
+
+    public void setActorId(UUID actorId) {
+        this.actorId = actorId;
+    }
+
+    public void setActorType(ActorType actorType) {
+        this.actorType = actorType;
+    }
+
+    public void setAction(AuditAction action) {
+        this.action = action;
+    }
+
+    public void setDetails(JsonNode details) {
+        this.details = details;
+    }
+
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
+    }
+
+    public void setOccurredAt(Instant occurredAt) {
+        this.occurredAt = occurredAt;
+    }
 }

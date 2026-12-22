@@ -3,8 +3,13 @@ package com.payshield.investigation.Entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.payshield.investigation.Enums.CaseOutcome;
+import com.payshield.investigation.Enums.CaseStatus;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -24,11 +29,13 @@ public class InvestigationCase {
     @JoinColumn(name = "alert_id", nullable = false, unique = true)
     private Alert alert;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
-    private String status;
+    private CaseStatus status;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "outcome", length = 30)
-    private String outcome;
+    private CaseOutcome outcome;
 
     @Column(name = "assigned_to")
     private UUID assignedTo;
@@ -54,7 +61,7 @@ public class InvestigationCase {
     public InvestigationCase(Alert alert) {
         this.id = UUID.randomUUID();
         this.alert = alert;
-        this.status = "OPEN";
+        this.status = CaseStatus.OPEN;
         this.version = 0L;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
@@ -62,8 +69,8 @@ public class InvestigationCase {
 
     public UUID getId() { return id; }
     public Alert getAlert() { return alert; }
-    public String getStatus() { return status; }
-    public String getOutcome() { return outcome; }
+    public CaseStatus getStatus() { return status; }
+    public CaseOutcome getOutcome() { return outcome; }
     public UUID getAssignedTo() { return assignedTo; }
     public Long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
@@ -71,16 +78,16 @@ public class InvestigationCase {
     public Instant getResolvedAt() { return resolvedAt; }
     public Instant getClosedAt() { return closedAt; }
 
-    public void updateStatus(String status, String outcome) {
+    public void updateStatus(CaseStatus status, CaseOutcome outcome) {
         this.status = status;
         this.outcome = outcome;
         this.updatedAt = Instant.now();
 
-        if ("RESOLVED".equals(status)) {
+        if (CaseStatus.RESOLVED.equals(status)) {
             this.resolvedAt = Instant.now();
         }
 
-        if ("CLOSED".equals(status)) {
+        if (CaseStatus.CLOSED.equals(status)) {
             this.closedAt = Instant.now();
         }
     }
@@ -88,5 +95,45 @@ public class InvestigationCase {
     public void assignTo(UUID assignedTo) {
         this.assignedTo = assignedTo;
         this.updatedAt = Instant.now();
+    }
+
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public void setAlert(Alert alert) {
+        this.alert = alert;
+    }
+
+    public void setStatus(CaseStatus status) {
+        this.status = status;
+    }
+
+    public void setOutcome(CaseOutcome outcome) {
+        this.outcome = outcome;
+    }
+
+    public void setAssignedTo(UUID assignedTo) {
+        this.assignedTo = assignedTo;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    public void setResolvedAt(Instant resolvedAt) {
+        this.resolvedAt = resolvedAt;
+    }
+
+    public void setClosedAt(Instant closedAt) {
+        this.closedAt = closedAt;
     }
 }
