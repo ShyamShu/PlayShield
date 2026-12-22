@@ -1,6 +1,5 @@
 package com.payshield.risk.Entity;
 
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,13 +28,13 @@ import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(
-    name = "transaction_history",
-    indexes = {
-        @Index(name = "ix_history_customer_time",
-               columnList = "customer_ref, occurred_at DESC"),
-        @Index(name = "ix_history_occurred_at",
-               columnList = "occurred_at")
-    }
+        name = "transaction_history",
+        indexes = {
+            @Index(name = "ix_history_customer_time",
+                    columnList = "customer_ref, occurred_at DESC"),
+            @Index(name = "ix_history_occurred_at",
+                    columnList = "occurred_at")
+        }
 )
 public class TransactionHistory {
 
@@ -100,6 +99,9 @@ public class TransactionHistory {
     @CreationTimestamp
     @Column(name = "received_at", nullable = false, updatable = false)
     private Instant receivedAt;
+    
+    @Column(name = "correlation_id", length = 64)
+    private String correlationId;
 
     public TransactionHistory() {
     }
@@ -116,7 +118,9 @@ public class TransactionHistory {
             PaymentChannel channel,
             String deviceRef,
             Instant occurredAt,
-            Instant eventCreatedAt) {
+            Instant eventCreatedAt,
+            String correlationId
+        ) {
 
         this.transactionId = transactionId;
         this.eventId = eventId;
@@ -130,6 +134,7 @@ public class TransactionHistory {
         this.deviceRef = deviceRef;
         this.occurredAt = occurredAt;
         this.eventCreatedAt = eventCreatedAt;
+        this.correlationId = correlationId;
     }
 
     public UUID getTransactionId() {
@@ -234,5 +239,13 @@ public class TransactionHistory {
 
     public void setReceivedAt(Instant receivedAt) {
         this.receivedAt = receivedAt;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public void setCorrelationId(String correlationId) {
+        this.correlationId = correlationId;
     }
 }

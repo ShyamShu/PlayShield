@@ -220,7 +220,8 @@ public class TransactionIngestionService {
                 parseEnum(PaymentChannel.class, payload.channel()),
                 payload.deviceRef(),
                 payload.occurredAt(),
-                event.createdAt()
+                event.createdAt(),
+                event.correlationId() // Add this
         );
     }
 
