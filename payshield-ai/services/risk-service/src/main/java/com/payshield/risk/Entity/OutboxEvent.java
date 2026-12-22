@@ -79,6 +79,7 @@ public class OutboxEvent {
     @Column(name = "claimed_until")
     private Instant claimedUntil;
 
+    @NotNull
     @Column(name = "next_attempt_at", nullable = false)
     private Instant nextAttemptAt;
 
@@ -86,6 +87,8 @@ public class OutboxEvent {
     private String lastError;
 
     public OutboxEvent() {
+        this.attempts = 0;
+        this.nextAttemptAt = Instant.now();
     }
 
     public OutboxEvent(
@@ -104,7 +107,9 @@ public class OutboxEvent {
         this.schemaVersion = schemaVersion;
         this.correlationId = correlationId;
         this.payload = payload;
+
         this.attempts = 0;
+        this.nextAttemptAt = Instant.now();
     }
 
     public UUID getId() {
@@ -188,6 +193,12 @@ public class OutboxEvent {
     }
 
     public void setNextAttemptAt(Instant nextAttemptAt) {
+        if (nextAttemptAt == null) {
+            throw new IllegalArgumentException(
+                "nextAttemptAt cannot be null"
+            );
+        }
+
         this.nextAttemptAt = nextAttemptAt;
     }
 

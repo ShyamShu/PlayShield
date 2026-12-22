@@ -358,35 +358,51 @@ public class RiskScoringService {
         // 1. Generate unique event ID.
         UUID eventId = UUID.randomUUID();
 
-        // 2. Create triggered rule payloads.
+        // 2. Create transaction snapshot.
+        RiskEvaluatedPayload.TransactionSnapshot transactionSnapshot =
+                new RiskEvaluatedPayload.TransactionSnapshot(
+                        transaction.getMerchantRef(),
+                        transaction.getAmount().toPlainString(),
+                        transaction.getCurrency(),
+                        transaction.getTransactionType().name(),
+                        transaction.getPaymentStatus().name(),
+                        transaction.getChannel().name(),
+                        transaction.getDeviceRef(),
+                        transaction.getOccurredAt()
+                );
+
+        // 3. Create triggered rule payloads with evidence.
         List<RiskEvaluatedPayload.TriggeredRulePayload> rulePayloads =
                 triggeredRules.stream()
                         .map(rule ->
                                 new RiskEvaluatedPayload.TriggeredRulePayload(
                                         rule.getRuleDefinition().getCode(),
                                         rule.getSeverity().name(),
-                                        rule.getPoints()
+                                        rule.getPoints(),
+                                        rule.getEvidence()
                                 )
                         )
                         .toList();
 
-        // 3. Capture event creation time.
+        // 4. Capture event creation time.
         Instant now = Instant.now();
 
-        // 4. Create business payload.
+        // 5. Create business payload.
         RiskEvaluatedPayload payload = new RiskEvaluatedPayload(
                 riskResult.getTransactionId(),
                 riskResult.getSourceEventId(),
                 riskResult.getId(),
                 riskResult.getCustomerRef(),
+                transactionSnapshot,
                 riskResult.getScore(),
                 riskResult.getCategory().name(),
                 riskResult.getRulesetVersion().getVersionNo(),
-                now,
-                rulePayloads
+                riskResult.getEvaluatedAt(),
+                rulePayloads,
+                riskResult.getLimitations()
         );
 
-        // 5. Create event envelope.
+        // 6. Create event envelope.
         RiskEvaluatedEvent event = new RiskEvaluatedEvent(
                 eventId,
                 "RISK_EVALUATED",
@@ -398,10 +414,10 @@ public class RiskScoringService {
                 payload
         );
 
-        // 6. Convert event into Jackson 2 JSON tree.
+        // 7. Convert event into Jackson 2 JSON tree.
         JsonNode eventJson = objectMapper.valueToTree(event);
 
-        // 7. Create outbox entity.
+        // 8. Create outbox entity.
         OutboxEvent outboxEvent = new OutboxEvent(
                 "TRANSACTION",
                 transaction.getTransactionId(),
@@ -412,10 +428,10 @@ public class RiskScoringService {
                 eventJson
         );
 
-        // 8. Use the same ID for the outbox row and event envelope.
+        // 9. Use the same ID for the outbox row and event envelope.
         outboxEvent.setId(eventId);
 
-        // 9. Persist outbox event.
+        // 10. Persist outbox event.
         outboxEventRepository.save(outboxEvent);
 
         log.info(

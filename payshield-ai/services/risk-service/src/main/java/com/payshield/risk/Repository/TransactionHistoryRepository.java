@@ -1,4 +1,3 @@
-
 package com.payshield.risk.Repository;
 
 import java.math.BigDecimal;
@@ -64,19 +63,20 @@ public interface TransactionHistoryRepository
 
     // Count failed transactions within a time window.
     @Query("""
-        SELECT COUNT(t)
-        FROM TransactionHistory t
-        WHERE t.customerRef = :customerRef
-          AND t.paymentStatus = com.payshield.risk.Enums.PaymentStatus.FAILED
-          AND t.occurredAt >= :startTime
-          AND t.occurredAt <= :endTime
-        """)
+    SELECT COUNT(t)
+    FROM TransactionHistory t
+    WHERE t.customerRef = :customerRef
+      AND t.paymentStatus IN (
+          com.payshield.risk.Enums.PaymentStatus.FAILED,
+          com.payshield.risk.Enums.PaymentStatus.DECLINED
+      )
+      AND t.occurredAt >= :startTime
+      AND t.occurredAt <= :endTime
+    """)
     long countFailedTransactions(
             @Param("customerRef") String customerRef,
             @Param("startTime") Instant startTime,
             @Param("endTime") Instant endTime
     );
-
-
 
 }
