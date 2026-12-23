@@ -14,6 +14,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -25,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 public class AuditEvent {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
     private UUID id;
 
@@ -63,7 +66,6 @@ public class AuditEvent {
             JsonNode details,
             String correlationId) {
 
-        this.id = UUID.randomUUID();
         this.investigationCase = investigationCase;
         this.actorId = actorId;
         this.actorType = actorType;
@@ -82,35 +84,4 @@ public class AuditEvent {
     public String getCorrelationId() { return correlationId; }
     public Instant getOccurredAt() { return occurredAt; }
 
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public void setInvestigationCase(InvestigationCase investigationCase) {
-        this.investigationCase = investigationCase;
-    }
-
-    public void setActorId(UUID actorId) {
-        this.actorId = actorId;
-    }
-
-    public void setActorType(ActorType actorType) {
-        this.actorType = actorType;
-    }
-
-    public void setAction(AuditAction action) {
-        this.action = action;
-    }
-
-    public void setDetails(JsonNode details) {
-        this.details = details;
-    }
-
-    public void setCorrelationId(String correlationId) {
-        this.correlationId = correlationId;
-    }
-
-    public void setOccurredAt(Instant occurredAt) {
-        this.occurredAt = occurredAt;
-    }
 }

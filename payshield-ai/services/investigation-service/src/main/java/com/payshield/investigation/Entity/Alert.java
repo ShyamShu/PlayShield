@@ -6,22 +6,27 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.nimbusds.jose.shaded.jcip.Immutable;
 import com.payshield.investigation.Enums.RiskCategory;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import tools.jackson.databind.JsonNode;
 
+@Immutable
 @Entity
 @Table(name = "alerts")
 public class Alert {
 
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
     private UUID id;
 
@@ -84,7 +89,6 @@ public class Alert {
             Instant evaluatedAt,
             String correlationId) {
 
-        this.id = UUID.randomUUID();
         this.transactionId = transactionId;
         this.riskResultId = riskResultId;
         this.sourceEventId = sourceEventId;
@@ -114,62 +118,6 @@ public class Alert {
     public Instant getEvaluatedAt() { return evaluatedAt; }
     public String getCorrelationId() { return correlationId; }
     public Instant getCreatedAt() { return createdAt; }
-
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public void setTransactionId(UUID transactionId) {
-        this.transactionId = transactionId;
-    }
-
-    public void setRiskResultId(UUID riskResultId) {
-        this.riskResultId = riskResultId;
-    }
-
-    public void setSourceEventId(UUID sourceEventId) {
-        this.sourceEventId = sourceEventId;
-    }
-
-    public void setCustomerRef(String customerRef) {
-        this.customerRef = customerRef;
-    }
-
-    public void setRiskScore(Integer riskScore) {
-        this.riskScore = riskScore;
-    }
-
-    public void setRiskCategory(RiskCategory riskCategory) {
-        this.riskCategory = riskCategory;
-    }
-
-    public void setRulesetVersion(Integer rulesetVersion) {
-        this.rulesetVersion = rulesetVersion;
-    }
-
-    public void setTransactionSnapshot(JsonNode transactionSnapshot) {
-        this.transactionSnapshot = transactionSnapshot;
-    }
-
-    public void setTriggeredRules(JsonNode triggeredRules) {
-        this.triggeredRules = triggeredRules;
-    }
-
-    public void setLimitations(JsonNode limitations) {
-        this.limitations = limitations;
-    }
-
-    public void setEvaluatedAt(Instant evaluatedAt) {
-        this.evaluatedAt = evaluatedAt;
-    }
-
-    public void setCorrelationId(String correlationId) {
-        this.correlationId = correlationId;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
 
 
     

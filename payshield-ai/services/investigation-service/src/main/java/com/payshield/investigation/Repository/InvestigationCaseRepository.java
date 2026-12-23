@@ -9,19 +9,26 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.payshield.investigation.Entity.InvestigationCase;
+import com.payshield.investigation.Enums.CaseStatus;
 
 public interface InvestigationCaseRepository
         extends JpaRepository<InvestigationCase, UUID> {
 
     Optional<InvestigationCase> findByAlert_Id(UUID alertId);
 
-    Page<InvestigationCase> findByStatus(String status, Pageable pageable);
+    Page<InvestigationCase> findByStatus(
+            CaseStatus status,
+            Pageable pageable
+    );
 
-    Page<InvestigationCase> findByAssignedTo(UUID assignedTo, Pageable pageable);
+    Page<InvestigationCase> findByAssignedTo(
+            UUID assignedTo,
+            Pageable pageable
+    );
 
     List<InvestigationCase> findByAssignedToAndStatus(
             UUID assignedTo,
-            String status
+            CaseStatus status
     );
 
     boolean existsByAlert_Id(UUID alertId);

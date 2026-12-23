@@ -11,6 +11,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
@@ -22,6 +24,7 @@ import jakarta.persistence.Version;
 public class InvestigationCase {
 
     @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "id", nullable = false)
     private UUID id;
 
@@ -59,10 +62,8 @@ public class InvestigationCase {
     protected InvestigationCase() {}
 
     public InvestigationCase(Alert alert) {
-        this.id = UUID.randomUUID();
         this.alert = alert;
         this.status = CaseStatus.OPEN;
-        this.version = 0L;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
     }
@@ -95,45 +96,5 @@ public class InvestigationCase {
     public void assignTo(UUID assignedTo) {
         this.assignedTo = assignedTo;
         this.updatedAt = Instant.now();
-    }
-
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public void setAlert(Alert alert) {
-        this.alert = alert;
-    }
-
-    public void setStatus(CaseStatus status) {
-        this.status = status;
-    }
-
-    public void setOutcome(CaseOutcome outcome) {
-        this.outcome = outcome;
-    }
-
-    public void setAssignedTo(UUID assignedTo) {
-        this.assignedTo = assignedTo;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public void setResolvedAt(Instant resolvedAt) {
-        this.resolvedAt = resolvedAt;
-    }
-
-    public void setClosedAt(Instant closedAt) {
-        this.closedAt = closedAt;
     }
 }
