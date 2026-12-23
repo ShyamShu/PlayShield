@@ -86,10 +86,11 @@ payshield:
       max-backoff: 5s
 
   investigation:
-    # Lowest risk category that creates an alert: LOW, MEDIUM or HIGH
+    # Lowest risk category that creates an alert
     alert-threshold: MEDIUM
     max-page-size: 100
     max-note-length: 2000
+
     outbox:
       poll-interval: 1s
       batch-size: 50
@@ -99,6 +100,7 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+
   endpoint:
     health:
       show-details: never

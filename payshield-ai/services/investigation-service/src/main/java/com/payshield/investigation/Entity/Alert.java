@@ -3,10 +3,10 @@ package com.payshield.investigation.Entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import com.nimbusds.jose.shaded.jcip.Immutable;
 import com.payshield.investigation.Enums.RiskCategory;
 
 import jakarta.persistence.Column;
