@@ -69,6 +69,7 @@ public class OutboxEvent {
     protected OutboxEvent() {}
 
     public OutboxEvent(
+            UUID id,
             String aggregateType,
             UUID aggregateId,
             String partitionKey,
@@ -78,7 +79,7 @@ public class OutboxEvent {
             String correlationId,
             JsonNode payload) {
 
-        this.id = UUID.randomUUID();
+        this.id = id;
         this.aggregateType = aggregateType;
         this.aggregateId = aggregateId;
         this.partitionKey = partitionKey;

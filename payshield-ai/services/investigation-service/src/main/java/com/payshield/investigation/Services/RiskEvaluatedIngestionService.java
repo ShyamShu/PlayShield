@@ -1,66 +1,108 @@
+
 package com.payshield.investigation.Services;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.payshield.investigation.Config.InvestigationProperties;
+import com.payshield.investigation.Config.KafkaTopicProperties;
+import com.payshield.investigation.DTO.Request.AlertCreatedEvent;
+import com.payshield.investigation.DTO.Request.AlertCreatedPayload;
 import com.payshield.investigation.DTO.Response.RiskEvaluatedEvent;
 import com.payshield.investigation.DTO.Response.RiskEvaluatedPayload;
+import com.payshield.investigation.Entity.Alert;
+import com.payshield.investigation.Entity.AuditEvent;
+import com.payshield.investigation.Entity.InvestigationCase;
+import com.payshield.investigation.Entity.OutboxEvent;
+import com.payshield.investigation.Enums.ActorType;
+import com.payshield.investigation.Enums.AuditAction;
 import com.payshield.investigation.Enums.RiskCategory;
 import com.payshield.investigation.Exceptions.event.InvalidRiskEvaluatedEventException;
+import com.payshield.investigation.Repository.AlertRepository;
+import com.payshield.investigation.Repository.AuditEventRepository;
+import com.payshield.investigation.Repository.InvestigationCaseRepository;
+import com.payshield.investigation.Repository.OutboxEventRepository;
 import com.payshield.investigation.Repository.ProcessedEventRepository;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class RiskEvaluatedIngestionService {
 
-    private static final Logger log
-            = LoggerFactory.getLogger(RiskEvaluatedIngestionService.class);
-
-    private static final String SOURCE_TOPIC = "risk-evaluated";
+    private static final Logger log =
+            LoggerFactory.getLogger(RiskEvaluatedIngestionService.class);
 
     private static final String EXPECTED_EVENT_TYPE = "RISK_EVALUATED";
-
     private static final String EXPECTED_AGGREGATE_TYPE = "TRANSACTION";
 
     private static final int SUPPORTED_SCHEMA_VERSION = 1;
-
-    // Protect the consumer from excessively large messages.
     private static final int MAX_EVENT_SIZE_BYTES = 256 * 1024;
 
     private final ObjectMapper objectMapper;
 
     private final ProcessedEventRepository processedEventRepository;
+    private final AlertRepository alertRepository;
+    private final InvestigationCaseRepository caseRepository;
+    private final AuditEventRepository auditEventRepository;
+    private final OutboxEventRepository outboxEventRepository;
 
-    @Value("${payshield.investigation.alert-threshold:MEDIUM}")
-    private String alertThreshold;
+    private final InvestigationProperties investigationProperties;
+    private final KafkaTopicProperties kafkaTopicProperties;
 
     public RiskEvaluatedIngestionService(
             ObjectMapper objectMapper,
-            ProcessedEventRepository processedEventRepository) {
+            ProcessedEventRepository processedEventRepository,
+            AlertRepository alertRepository,
+            InvestigationCaseRepository caseRepository,
+            AuditEventRepository auditEventRepository,
+            OutboxEventRepository outboxEventRepository,
+            InvestigationProperties investigationProperties,
+            KafkaTopicProperties kafkaTopicProperties) {
 
         this.objectMapper = objectMapper;
         this.processedEventRepository = processedEventRepository;
+        this.alertRepository = alertRepository;
+        this.caseRepository = caseRepository;
+        this.auditEventRepository = auditEventRepository;
+        this.outboxEventRepository = outboxEventRepository;
+        this.investigationProperties = investigationProperties;
+        this.kafkaTopicProperties = kafkaTopicProperties;
     }
+
+    // =========================================================
+    // MAIN TRANSACTION
+    // =========================================================
 
     @Transactional
     public void process(String rawMessage) {
 
         RiskEvaluatedEvent event = parseEvent(rawMessage);
 
-        validateEvent(event);
-
         String correlationId = event.correlationId();
 
         try {
 
-            MDC.put("correlationId", correlationId);
+            // Establish MDC before validation so validation failures
+            // can also be correlated in logs.
+            if (correlationId != null && !correlationId.isBlank()) {
+                MDC.put("correlationId", correlationId);
+            }
+
+            // Validate the complete event before any database write.
+            List<String> triggeredRuleCodes = validateEvent(event);
 
             RiskEvaluatedPayload payload = event.payload();
 
@@ -71,20 +113,22 @@ public class RiskEvaluatedIngestionService {
                     correlationId
             );
 
-            // Step 1: Atomically insert the event into the inbox.
+            // -------------------------------------------------
+            // STEP 1: INSERT INBOX ROW
+            // -------------------------------------------------
+
             int inserted = processedEventRepository.insertIfAbsent(
                     event.eventId(),
-                    SOURCE_TOPIC
+                    kafkaTopicProperties.riskEvaluated()
             );
 
-            // Step 2: Ignore duplicates.
+            // Duplicate event: no further processing.
             if (inserted == 0) {
 
                 log.debug(
-                        "Duplicate risk evaluated event ignored. eventId={}, transactionId={}, correlationId={}",
+                        "Duplicate risk evaluated event ignored. eventId={}, transactionId={}",
                         event.eventId(),
-                        payload.transactionId(),
-                        correlationId
+                        payload.transactionId()
                 );
 
                 return;
@@ -96,46 +140,239 @@ public class RiskEvaluatedIngestionService {
                     payload.transactionId()
             );
 
-            // Step 3: Inbox-only stage.
-            // Alert and case creation will be added after inbox behaviour
-            // has been tested independently.
-            if (!shouldCreateAlert(payload.riskCategory())) {
+            // -------------------------------------------------
+            // STEP 2: CHECK ALERT THRESHOLD
+            // -------------------------------------------------
+
+            RiskCategory category =
+                    RiskCategory.valueOf(payload.riskCategory());
+
+            RiskCategory threshold =
+                    investigationProperties.alertThreshold();
+
+            if (category.compareTo(threshold) < 0) {
 
                 log.info(
-                        "Risk event recorded below alert threshold. eventId={}, transactionId={}, category={}",
+                        "Risk event recorded below alert threshold. eventId={}, transactionId={}, category={}, threshold={}",
                         event.eventId(),
                         payload.transactionId(),
-                        payload.riskCategory()
+                        category,
+                        threshold
                 );
 
                 return;
             }
 
-            log.info(
-                    "Inbox processing completed. eventId={}, transactionId={}, correlationId={}",
-                    event.eventId(),
+            // -------------------------------------------------
+            // STEP 3: CHECK EXISTING ALERT
+            // -------------------------------------------------
+
+            if (alertRepository.existsByTransactionId(
+                    payload.transactionId())) {
+
+                log.info(
+                        "Alert already exists for transaction. eventId={}, transactionId={}",
+                        event.eventId(),
+                        payload.transactionId()
+                );
+
+                return;
+            }
+
+            // -------------------------------------------------
+            // STEP 4: CREATE ALERT
+            // -------------------------------------------------
+
+            Alert alert = new Alert(
                     payload.transactionId(),
+                    payload.riskResultId(),
+                    payload.sourceEventId(),
+                    payload.customerRef(),
+                    payload.riskScore(),
+                    category,
+                    payload.rulesetVersion(),
+                    payload.transactionSnapshot(),
+                    payload.triggeredRules(),
+                    payload.limitations(),
+                    payload.evaluatedAt(),
                     correlationId
             );
 
+            alert = alertRepository.saveAndFlush(alert);
+
+            log.info(
+                    "Alert created. alertId={}, transactionId={}",
+                    alert.getId(),
+                    alert.getTransactionId()
+            );
+
+            // -------------------------------------------------
+            // STEP 5: CREATE OPEN UNASSIGNED CASE
+            // -------------------------------------------------
+
+            InvestigationCase investigationCase =
+                    new InvestigationCase(alert);
+
+            investigationCase =
+                    caseRepository.saveAndFlush(investigationCase);
+
+            log.info(
+                    "Investigation case created. caseId={}, alertId={}, status={}",
+                    investigationCase.getId(),
+                    alert.getId(),
+                    investigationCase.getStatus()
+            );
+
+            // -------------------------------------------------
+            // STEP 6: CREATE SYSTEM AUDIT EVENT
+            // -------------------------------------------------
+
+            JsonNode auditDetails = buildAuditDetails(
+                    alert,
+                    investigationCase,
+                    triggeredRuleCodes
+            );
+
+            AuditEvent auditEvent = new AuditEvent(
+                    investigationCase,
+                    null,
+                    ActorType.SYSTEM,
+                    AuditAction.CASE_CREATED,
+                    auditDetails,
+                    correlationId
+            );
+
+            auditEventRepository.save(auditEvent);
+
+            // -------------------------------------------------
+            // STEP 7: CREATE ALERT CREATED OUTBOX EVENT
+            // -------------------------------------------------
+
+            UUID outboxEventId = UUID.randomUUID();
+
+            Instant eventCreatedAt = Instant.now();
+
+            AlertCreatedPayload alertCreatedPayload =
+                    new AlertCreatedPayload(
+                            alert.getId(),
+                            investigationCase.getId(),
+                            alert.getTransactionId(),
+                            alert.getCustomerRef(),
+                            alert.getRiskScore(),
+                            alert.getRiskCategory().name(),
+                            alert.getRulesetVersion(),
+                            triggeredRuleCodes,
+                            investigationCase.getStatus().name()
+                    );
+
+            AlertCreatedEvent alertCreatedEvent =
+                    new AlertCreatedEvent(
+                            outboxEventId,
+                            "ALERT_CREATED",
+                            1,
+                            "ALERT",
+                            alert.getId(),
+                            correlationId,
+                            eventCreatedAt,
+                            alertCreatedPayload
+                    );
+
+            JsonNode outboxPayload =
+                    objectMapper.valueToTree(alertCreatedEvent);
+
+            OutboxEvent outboxEvent = new OutboxEvent(
+                    outboxEventId,
+                    "ALERT",
+                    alert.getId(),
+                    alert.getCustomerRef(),
+                    "ALERT_CREATED",
+                    kafkaTopicProperties.alertCreated(),
+                    1,
+                    correlationId,
+                    outboxPayload
+            );
+
+            outboxEventRepository.save(outboxEvent);
+
+            log.info(
+                    "Alert creation transaction completed. alertId={}, caseId={}, transactionId={}, outboxEventId={}",
+                    alert.getId(),
+                    investigationCase.getId(),
+                    alert.getTransactionId(),
+                    outboxEventId
+            );
+
         } finally {
+
+            // Always clear MDC because Kafka consumer threads are reused.
             MDC.remove("correlationId");
         }
     }
 
+    // =========================================================
+    // AUDIT DETAILS
+    // =========================================================
+
+    private JsonNode buildAuditDetails(
+            Alert alert,
+            InvestigationCase investigationCase,
+            List<String> triggeredRuleCodes) {
+
+        ObjectNode details = objectMapper.createObjectNode();
+
+        details.put("alertId", alert.getId().toString());
+
+        details.put(
+                "transactionId",
+                alert.getTransactionId().toString()
+        );
+
+        details.put("riskScore", alert.getRiskScore());
+
+        details.put(
+                "riskCategory",
+                alert.getRiskCategory().name()
+        );
+
+        details.put(
+                "rulesetVersion",
+                alert.getRulesetVersion()
+        );
+
+        details.put(
+                "caseId",
+                investigationCase.getId().toString()
+        );
+
+        ArrayNode ruleCodes =
+                details.putArray("triggeredRuleCodes");
+
+        for (String code : triggeredRuleCodes) {
+            ruleCodes.add(code);
+        }
+
+        return details;
+    }
+
+    // =========================================================
+    // EVENT PARSING
+    // =========================================================
+
     private RiskEvaluatedEvent parseEvent(String rawMessage) {
 
         if (rawMessage == null || rawMessage.isBlank()) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Event message cannot be empty"
             );
         }
 
         int messageSize = rawMessage.getBytes(
-                java.nio.charset.StandardCharsets.UTF_8
+                StandardCharsets.UTF_8
         ).length;
 
         if (messageSize > MAX_EVENT_SIZE_BYTES) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Event message exceeds maximum allowed size"
             );
@@ -165,45 +402,43 @@ public class RiskEvaluatedIngestionService {
         }
     }
 
-    private void validateEvent(RiskEvaluatedEvent event) {
+    // =========================================================
+    // EVENT VALIDATION
+    // =========================================================
+
+    private List<String> validateEvent(RiskEvaluatedEvent event) {
 
         if (event.eventId() == null) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Event ID is required and must be a valid UUID"
             );
         }
 
         if (!EXPECTED_EVENT_TYPE.equals(event.eventType())) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Unsupported event type"
             );
         }
 
-        if (event.schemaVersion() == null) {
-            throw new InvalidRiskEvaluatedEventException(
-                    "Schema version is required"
-            );
-        }
+        if (event.schemaVersion() == null
+                || event.schemaVersion() != SUPPORTED_SCHEMA_VERSION) {
 
-        if (event.schemaVersion() > SUPPORTED_SCHEMA_VERSION) {
-            throw new InvalidRiskEvaluatedEventException(
-                    "Event schema version is newer than the supported version"
-            );
-        }
-
-        if (event.schemaVersion() != SUPPORTED_SCHEMA_VERSION) {
             throw new InvalidRiskEvaluatedEventException(
                     "Unsupported event schema version"
             );
         }
 
         if (!EXPECTED_AGGREGATE_TYPE.equals(event.aggregateType())) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Unsupported aggregate type"
             );
         }
 
         if (event.aggregateId() == null || event.createdAt() == null) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Aggregate ID and event creation time are required"
             );
@@ -219,33 +454,34 @@ public class RiskEvaluatedIngestionService {
         }
 
         if (event.payload() == null) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Event payload is required"
             );
         }
 
-        validatePayload(event.payload());
+        List<String> ruleCodes =
+                validatePayload(event.payload());
 
-        if (!event.aggregateId().equals(event.payload().transactionId())) {
+        if (!event.aggregateId().equals(
+                event.payload().transactionId())) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Aggregate ID does not match transaction ID"
             );
         }
+
+        return ruleCodes;
     }
 
-    private void validatePayload(RiskEvaluatedPayload payload) {
+    private List<String> validatePayload(RiskEvaluatedPayload payload) {
 
-        if (payload.transactionId() == null) {
-            throw new InvalidRiskEvaluatedEventException(
-                    "Transaction ID is required and must be a valid UUID"
-            );
-        }
-
-        if (payload.sourceEventId() == null
+        if (payload.transactionId() == null
+                || payload.sourceEventId() == null
                 || payload.riskResultId() == null) {
 
             throw new InvalidRiskEvaluatedEventException(
-                    "Source event ID and risk result ID are required"
+                    "Transaction ID, source event ID and risk result ID are required"
             );
         }
 
@@ -268,6 +504,7 @@ public class RiskEvaluatedIngestionService {
         }
 
         if (payload.riskCategory() == null) {
+
             throw new InvalidRiskEvaluatedEventException(
                     "Risk category is required"
             );
@@ -295,7 +532,7 @@ public class RiskEvaluatedIngestionService {
         }
 
         validateJsonObject(
-                payload.transaction(),
+                payload.transactionSnapshot(),
                 "Transaction snapshot"
         );
 
@@ -308,31 +545,74 @@ public class RiskEvaluatedIngestionService {
                 payload.limitations(),
                 "Limitations"
         );
+
+        // Validate every rule before any database operation.
+        // Return the codes so they can be reused later.
+        return extractTriggeredRuleCodes(
+                payload.triggeredRules()
+        );
     }
 
-    private void validateJsonObject(JsonNode node, String fieldName) {
+    // =========================================================
+    // JSON VALIDATION
+    // =========================================================
+
+    private void validateJsonObject(
+            JsonNode node,
+            String fieldName) {
 
         if (node == null || !node.isObject()) {
+
             throw new InvalidRiskEvaluatedEventException(
                     fieldName + " must be a JSON object"
             );
         }
     }
 
-    private void validateJsonArray(JsonNode node, String fieldName) {
+    private void validateJsonArray(
+            JsonNode node,
+            String fieldName) {
 
         if (node == null || !node.isArray()) {
+
             throw new InvalidRiskEvaluatedEventException(
                     fieldName + " must be a JSON array"
             );
         }
     }
 
-    private boolean shouldCreateAlert(String riskCategory) {
+    // =========================================================
+    // TRIGGERED RULE VALIDATION AND EXTRACTION
+    // =========================================================
 
-        RiskCategory actual = RiskCategory.valueOf(riskCategory);
-        RiskCategory threshold = RiskCategory.valueOf(alertThreshold);
+    private List<String> extractTriggeredRuleCodes(
+            JsonNode triggeredRules) {
 
-        return actual.ordinal() >= threshold.ordinal();
+        List<String> ruleCodes = new ArrayList<>();
+
+        for (JsonNode rule : triggeredRules) {
+
+            if (rule == null || !rule.isObject()) {
+
+                throw new InvalidRiskEvaluatedEventException(
+                        "Each triggered rule must be a JSON object"
+                );
+            }
+
+            JsonNode codeNode = rule.get("ruleCode");
+
+            if (codeNode == null
+                    || !codeNode.isString()
+                    || codeNode.stringValue().isBlank()) {
+
+                throw new InvalidRiskEvaluatedEventException(
+                        "Triggered rule must contain a valid ruleCode"
+                );
+            }
+
+            ruleCodes.add(codeNode.stringValue());
+        }
+
+        return List.copyOf(ruleCodes);
     }
 }
