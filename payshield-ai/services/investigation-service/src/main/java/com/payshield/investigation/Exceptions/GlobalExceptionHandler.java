@@ -1,4 +1,3 @@
-
 package com.payshield.investigation.Exceptions;
 
 import java.util.Map;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.payshield.investigation.Exceptions.alert.AlertNotFoundException;
 import com.payshield.investigation.Exceptions.alert.DuplicateAlertException;
@@ -30,11 +30,10 @@ import jakarta.validation.ConstraintViolationException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private static final Logger log
+            = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // ==================== CASE EXCEPTIONS ====================
-
     @ExceptionHandler(CaseNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleCaseNotFound(
             CaseNotFoundException ex,
@@ -72,7 +71,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== ALERT EXCEPTIONS ====================
-
     @ExceptionHandler(AlertNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleAlertNotFound(
             AlertNotFoundException ex,
@@ -98,7 +96,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== VALIDATION EXCEPTIONS ====================
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(
             MethodArgumentNotValidException ex,
@@ -110,8 +107,8 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.toMap(
                         error -> error.getField(),
                         error -> error.getDefaultMessage() != null
-                                ? error.getDefaultMessage()
-                                : "Invalid value",
+                        ? error.getDefaultMessage()
+                        : "Invalid value",
                         (first, second) -> first
                 ));
 
@@ -139,7 +136,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== DATABASE EXCEPTIONS ====================
-
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleDataIntegrity(
             DataIntegrityViolationException ex,
@@ -159,7 +155,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== REQUEST EXCEPTIONS ====================
-
     @ExceptionHandler(MissingRequestHeaderException.class)
     public ResponseEntity<ApiErrorResponse> handleMissingRequestHeader(
             MissingRequestHeaderException ex,
@@ -221,7 +216,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== GLOBAL EXCEPTION ====================
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(
             Exception ex,
@@ -241,7 +235,6 @@ public class GlobalExceptionHandler {
     }
 
     // ==================== COMMON RESPONSE ====================
-
     private ResponseEntity<ApiErrorResponse> response(
             HttpStatus status,
             String message,
@@ -255,5 +248,26 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(status).body(body);
+    }
+
+    // ==================== HTTP STATUS EXCEPTIONS ====================
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ApiErrorResponse> handleResponseStatus(
+            ResponseStatusException ex,
+            HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.valueOf(
+                ex.getStatusCode().value()
+        );
+
+        String message = ex.getReason() != null
+                ? ex.getReason()
+                : status.getReasonPhrase();
+
+        return response(
+                status,
+                message,
+                request
+        );
     }
 }

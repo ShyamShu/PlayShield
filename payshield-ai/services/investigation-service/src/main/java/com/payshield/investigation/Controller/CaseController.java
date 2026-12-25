@@ -12,8 +12,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.payshield.investigation.DTO.Response.AnalystNoteResponse;
+import com.payshield.investigation.DTO.Response.AuditEventResponse;
 import com.payshield.investigation.DTO.Response.CaseDetailResponse;
 import com.payshield.investigation.DTO.Response.CaseResponse;
+import com.payshield.investigation.DTO.Response.InvestigationDashboardResponse;
 import com.payshield.investigation.DTO.Response.PageResponse;
 import com.payshield.investigation.Enums.CaseStatus;
 import com.payshield.investigation.Enums.RiskCategory;
@@ -71,5 +74,36 @@ public class CaseController {
             @PathVariable UUID id) {
 
         return caseService.getCaseById(id);
+    }
+
+    @GetMapping("/{id}/notes")
+    public PageResponse<AnalystNoteResponse> getCaseNotes(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+
+        return caseService.getCaseNotes(id, page, size);
+    }
+
+    @GetMapping("/{id}/audit")
+    public PageResponse<AuditEventResponse> getCaseAudit(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+
+        return caseService.getCaseAudit(
+                id,
+                page,
+                size,
+                authentication
+        );
+    }
+
+    @GetMapping("/dashboard")
+    public InvestigationDashboardResponse getDashboard(
+            Authentication authentication) {
+
+        return caseService.getDashboard(authentication);
     }
 }
