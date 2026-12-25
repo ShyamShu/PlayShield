@@ -1,4 +1,3 @@
-
 package com.payshield.investigation.Security;
 
 import java.util.Collection;
@@ -17,20 +16,21 @@ public class CustomJwtAuthenticationConverter
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
 
-        Collection<String> roles =
-                jwt.getClaimAsStringList("roles");
+        Collection<String> roles
+                = jwt.getClaimAsStringList("roles");
 
-        List<GrantedAuthority> authorities =
-                roles == null
-                ? List.of()
-                : roles.stream()
-                    .map(String::trim)
-                    .filter(role -> !role.isEmpty())
-                    .map(role -> role.startsWith("ROLE_")
-                            ? role
-                            : "ROLE_" + role)
-                    .<GrantedAuthority>map(SimpleGrantedAuthority::new)
-                    .toList();
+        List<GrantedAuthority> authorities
+                = roles == null
+                        ? List.of()
+                        : roles.stream()
+                                .map(String::trim)
+                                .map(String::toUpperCase)
+                                .filter(role -> !role.isEmpty())
+                                .map(role -> role.startsWith("ROLE_")
+                                        ? role
+                                        : "ROLE_" + role)
+                                .<GrantedAuthority>map(SimpleGrantedAuthority::new)
+                                .toList();
 
         return new JwtAuthenticationToken(
                 jwt,
