@@ -3,6 +3,7 @@ package com.payshield.investigation.Entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -23,6 +24,7 @@ import jakarta.persistence.Table;
 import tools.jackson.databind.JsonNode;
 
 @Entity
+@Immutable
 @Table(name = "audit_events")
 public class AuditEvent {
 

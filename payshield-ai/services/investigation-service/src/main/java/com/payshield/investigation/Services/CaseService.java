@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -14,11 +13,11 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.payshield.investigation.Config.InvestigationProperties;
 import com.payshield.investigation.DTO.Response.AlertEvidenceResponse;
 import com.payshield.investigation.DTO.Response.AnalystNoteResponse;
 import com.payshield.investigation.DTO.Response.AuditEventResponse;
@@ -37,6 +36,7 @@ import com.payshield.investigation.Exceptions.casefile.CaseNotFoundException;
 import com.payshield.investigation.Repository.AnalystNoteRepository;
 import com.payshield.investigation.Repository.AuditEventRepository;
 import com.payshield.investigation.Repository.InvestigationCaseRepository;
+import com.payshield.investigation.Security.CurrentUser;
 import com.payshield.investigation.Specifications.CaseSpecifications;
 
 @Service
@@ -45,9 +45,7 @@ public class CaseService {
     private final InvestigationCaseRepository caseRepository;
     private final AnalystNoteRepository analystNoteRepository;
     private final AuditEventRepository auditEventRepository;
-
-    @Value("${payshield.investigation.max-page-size:100}")
-    private int maxPageSize;
+    private final InvestigationProperties properties;
 
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
             "createdAt",
@@ -67,11 +65,13 @@ public class CaseService {
     public CaseService(
             InvestigationCaseRepository caseRepository,
             AnalystNoteRepository analystNoteRepository,
-            AuditEventRepository auditEventRepository) {
-
+            AuditEventRepository auditEventRepository,
+            InvestigationProperties properties
+    ) {
         this.caseRepository = caseRepository;
         this.analystNoteRepository = analystNoteRepository;
         this.auditEventRepository = auditEventRepository;
+        this.properties = properties;
     }
 
     // =========================================================
@@ -92,15 +92,18 @@ public class CaseService {
             int size,
             String sortBy,
             String direction,
-            Authentication authentication) {
+            Authentication authentication
+    ) {
 
         validateDateRange(from, to);
+
+        CurrentUser currentUser = CurrentUser.from(authentication);
 
         UUID effectiveAssignedTo = resolveAssignee(
                 assignedTo,
                 mine,
                 unassigned,
-                authentication
+                currentUser
         );
 
         Pageable pageable = createPageable(
@@ -146,7 +149,8 @@ public class CaseService {
     public PageResponse<AnalystNoteResponse> getCaseNotes(
             UUID caseId,
             int page,
-            int size) {
+            int size
+    ) {
 
         validateCaseExists(caseId);
 
@@ -171,11 +175,14 @@ public class CaseService {
             UUID caseId,
             int page,
             int size,
-            Authentication authentication) {
+            Authentication authentication
+    ) {
 
         InvestigationCase investigationCase = findCaseById(caseId);
 
-        validateAuditAccess(investigationCase, authentication);
+        CurrentUser currentUser = CurrentUser.from(authentication);
+
+        validateAuditAccess(investigationCase, currentUser);
 
         Pageable pageable = createAuditPageable(page, size);
 
@@ -195,9 +202,10 @@ public class CaseService {
 
     @Transactional(readOnly = true)
     public InvestigationDashboardResponse getDashboard(
-            Authentication authentication) {
+            Authentication authentication
+    ) {
 
-        UUID currentUserId = getAuthenticatedUserId(authentication);
+        CurrentUser currentUser = CurrentUser.from(authentication);
 
         // Cases grouped by status
         List<StatusCountResponse> statusCounts =
@@ -230,7 +238,7 @@ public class CaseService {
         // Active cases assigned to logged-in user
         long myActiveCases =
                 caseRepository.countByAssignedToAndStatusIn(
-                        currentUserId,
+                        currentUser.id(),
                         ACTIVE_CASE_STATUSES
                 );
 
@@ -250,7 +258,8 @@ public class CaseService {
             UUID assignedTo,
             boolean mine,
             boolean unassigned,
-            Authentication authentication) {
+            CurrentUser currentUser
+    ) {
 
         if (mine && unassigned) {
             throw new ResponseStatusException(
@@ -270,7 +279,7 @@ public class CaseService {
             return assignedTo;
         }
 
-        UUID currentUserId = getAuthenticatedUserId(authentication);
+        UUID currentUserId = currentUser.id();
 
         if (assignedTo != null && !assignedTo.equals(currentUserId)) {
             throw new ResponseStatusException(
@@ -288,84 +297,25 @@ public class CaseService {
 
     private void validateAuditAccess(
             InvestigationCase investigationCase,
-            Authentication authentication) {
+            CurrentUser currentUser
+    ) {
 
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication required"
-            );
-        }
-
-        boolean isAdminOrAuditor = hasAuthority(
-                authentication,
-                "ROLE_ADMIN",
-                "ROLE_AUDITOR"
-        );
-
-        if (isAdminOrAuditor) {
+        if (currentUser.hasRole("ADMIN")
+                || currentUser.hasRole("AUDITOR")) {
             return;
         }
 
-        boolean isAnalyst = hasAuthority(
-                authentication,
-                "ROLE_ANALYST"
-        );
-
-        if (!isAnalyst) {
+        if (!currentUser.hasRole("ANALYST")) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You are not allowed to access case audit history"
             );
         }
 
-        UUID currentUserId = getAuthenticatedUserId(authentication);
-
-        if (!currentUserId.equals(investigationCase.getAssignedTo())) {
+        if (!currentUser.id().equals(investigationCase.getAssignedTo())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Analysts can only access audit history of their assigned cases"
-            );
-        }
-    }
-
-    private boolean hasAuthority(
-            Authentication authentication,
-            String... expectedAuthorities) {
-
-        return authentication.getAuthorities()
-                .stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(authority ->
-                        List.of(expectedAuthorities).contains(authority)
-                );
-    }
-
-    // =========================================================
-    // AUTHENTICATED USER UUID
-    // =========================================================
-
-    private UUID getAuthenticatedUserId(Authentication authentication) {
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authenticated user could not be identified"
-            );
-        }
-
-        try {
-            return UUID.fromString(authentication.getName());
-
-        } catch (IllegalArgumentException exception) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "JWT subject is not a valid user UUID"
             );
         }
     }
@@ -399,7 +349,8 @@ public class CaseService {
             int page,
             int size,
             String sortBy,
-            String direction) {
+            String direction
+    ) {
 
         validatePagination(page, size);
 
@@ -410,7 +361,8 @@ public class CaseService {
         if (!ALLOWED_SORT_FIELDS.contains(field)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid sort field: " + field
+                    "Invalid sort field. Allowed fields: "
+                            + ALLOWED_SORT_FIELDS
             );
         }
 
@@ -465,6 +417,8 @@ public class CaseService {
 
     private void validatePagination(int page, int size) {
 
+        int maxPageSize = properties.maxPageSize();
+
         if (page < 0) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -495,7 +449,8 @@ public class CaseService {
     // =========================================================
 
     private CaseResponse toCaseResponse(
-            InvestigationCase investigationCase) {
+            InvestigationCase investigationCase
+    ) {
 
         var alert = investigationCase.getAlert();
 
@@ -517,7 +472,8 @@ public class CaseService {
     }
 
     private CaseDetailResponse toCaseDetailResponse(
-            InvestigationCase investigationCase) {
+            InvestigationCase investigationCase
+    ) {
 
         var alert = investigationCase.getAlert();
 
@@ -554,7 +510,8 @@ public class CaseService {
     }
 
     private AnalystNoteResponse toAnalystNoteResponse(
-            AnalystNote note) {
+            AnalystNote note
+    ) {
 
         return new AnalystNoteResponse(
                 note.getId(),
@@ -566,7 +523,8 @@ public class CaseService {
     }
 
     private AuditEventResponse toAuditEventResponse(
-            AuditEvent event) {
+            AuditEvent event
+    ) {
 
         return new AuditEventResponse(
                 event.getId(),

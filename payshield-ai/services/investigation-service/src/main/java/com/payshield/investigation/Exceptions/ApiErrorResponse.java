@@ -8,6 +8,7 @@ public record ApiErrorResponse(
         Instant timestamp,
         int status,
         String error,
+        String code,
         String message,
         String path,
         Map<String, String> validationErrors
@@ -23,6 +24,25 @@ public record ApiErrorResponse(
                 Instant.now(),
                 status,
                 error,
+                null,
+                message,
+                path,
+                Map.of()
+        );
+    }
+
+    public static ApiErrorResponse of(
+            int status,
+            String error,
+            String code,
+            String message,
+            String path) {
+
+        return new ApiErrorResponse(
+                Instant.now(),
+                status,
+                error,
+                code,
                 message,
                 path,
                 Map.of()
@@ -40,6 +60,7 @@ public record ApiErrorResponse(
                 Instant.now(),
                 status,
                 error,
+                null,
                 message,
                 path,
                 validationErrors

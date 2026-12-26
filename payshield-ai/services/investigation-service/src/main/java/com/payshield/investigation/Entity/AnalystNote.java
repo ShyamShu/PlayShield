@@ -3,6 +3,8 @@ package com.payshield.investigation.Entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.hibernate.annotations.Immutable;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -14,6 +16,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
+@Immutable
 @Table(name = "analyst_notes")
 public class AnalystNote {
 

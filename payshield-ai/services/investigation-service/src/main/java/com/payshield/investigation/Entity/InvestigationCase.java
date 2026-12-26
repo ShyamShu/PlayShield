@@ -59,7 +59,8 @@ public class InvestigationCase {
     @Column(name = "closed_at")
     private Instant closedAt;
 
-    protected InvestigationCase() {}
+    protected InvestigationCase() {
+    }
 
     public InvestigationCase(Alert alert) {
         this.alert = alert;
@@ -68,33 +69,115 @@ public class InvestigationCase {
         this.updatedAt = this.createdAt;
     }
 
-    public UUID getId() { return id; }
-    public Alert getAlert() { return alert; }
-    public CaseStatus getStatus() { return status; }
-    public CaseOutcome getOutcome() { return outcome; }
-    public UUID getAssignedTo() { return assignedTo; }
-    public Long getVersion() { return version; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
-    public Instant getResolvedAt() { return resolvedAt; }
-    public Instant getClosedAt() { return closedAt; }
-
-    public void updateStatus(CaseStatus status, CaseOutcome outcome) {
-        this.status = status;
-        this.outcome = outcome;
-        this.updatedAt = Instant.now();
-
-        if (CaseStatus.RESOLVED.equals(status)) {
-            this.resolvedAt = Instant.now();
-        }
-
-        if (CaseStatus.CLOSED.equals(status)) {
-            this.closedAt = Instant.now();
-        }
+    // =========================================================
+    // GETTERS
+    // =========================================================
+    public UUID getId() {
+        return id;
     }
 
-    public void assignTo(UUID assignedTo) {
-        this.assignedTo = assignedTo;
+    public Alert getAlert() {
+        return alert;
+    }
+
+    public CaseStatus getStatus() {
+        return status;
+    }
+
+    public CaseOutcome getOutcome() {
+        return outcome;
+    }
+
+    public UUID getAssignedTo() {
+        return assignedTo;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public Instant getResolvedAt() {
+        return resolvedAt;
+    }
+
+    public Instant getClosedAt() {
+        return closedAt;
+    }
+
+    // =========================================================
+    // PACKAGE-PRIVATE WORKFLOW MUTATIONS
+    // Only CaseStateMachine in this package should call these.
+    // =========================================================
+    void claim(UUID analystId) {
+
+        Instant now = Instant.now();
+
+        this.status = CaseStatus.IN_REVIEW;
+        this.assignedTo = analystId;
+        this.updatedAt = now;
+    }
+
+    void release() {
+
+        Instant now = Instant.now();
+
+        this.status = CaseStatus.OPEN;
+        this.assignedTo = null;
+        this.updatedAt = now;
+    }
+
+    void escalate() {
+
+        this.status = CaseStatus.ESCALATED;
+        this.updatedAt = Instant.now();
+    }
+
+    void deEscalate() {
+
+        this.status = CaseStatus.IN_REVIEW;
+        this.updatedAt = Instant.now();
+    }
+
+    void resolve(CaseOutcome outcome) {
+
+        Instant now = Instant.now();
+
+        this.status = CaseStatus.RESOLVED;
+        this.outcome = outcome;
+        this.resolvedAt = now;
+        this.closedAt = null;
+        this.updatedAt = now;
+    }
+
+    void close() {
+
+        Instant now = Instant.now();
+
+        this.status = CaseStatus.CLOSED;
+        this.closedAt = now;
+        this.updatedAt = now;
+    }
+
+    void reopen() {
+
+        Instant now = Instant.now();
+
+        this.status = CaseStatus.IN_REVIEW;
+        this.outcome = null;
+        this.resolvedAt = null;
+        this.closedAt = null;
+        this.updatedAt = now;
+    }
+
+    void touch() {
         this.updatedAt = Instant.now();
     }
 }

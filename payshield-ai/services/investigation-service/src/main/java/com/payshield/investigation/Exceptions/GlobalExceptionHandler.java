@@ -1,6 +1,6 @@
 package com.payshield.investigation.Exceptions;
 
-import java.util.Map;
+import org.springframework.security.access.AccessDeniedException;import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.payshield.investigation.Exceptions.alert.AlertNotFoundException;
 import com.payshield.investigation.Exceptions.alert.DuplicateAlertException;
 import com.payshield.investigation.Exceptions.casefile.CaseNotFoundException;
+import com.payshield.investigation.Exceptions.casefile.ConcurrentCaseModificationException;
 import com.payshield.investigation.Exceptions.casefile.DuplicateCaseException;
 import com.payshield.investigation.Exceptions.casefile.InvalidCaseStateException;
 
@@ -63,11 +64,15 @@ public class GlobalExceptionHandler {
             InvalidCaseStateException ex,
             HttpServletRequest request) {
 
-        return response(
-                HttpStatus.CONFLICT,
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                "ILLEGAL_TRANSITION",
                 ex.getMessage(),
-                request
+                request.getRequestURI()
         );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
     }
 
     // ==================== ALERT EXCEPTIONS ====================
@@ -270,4 +275,33 @@ public class GlobalExceptionHandler {
                 request
         );
     }
+
+    @ExceptionHandler(ConcurrentCaseModificationException.class)
+    public ResponseEntity<ApiErrorResponse> handleConcurrentModification(
+            ConcurrentCaseModificationException ex,
+            HttpServletRequest request) {
+
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.CONFLICT.value(),
+                HttpStatus.CONFLICT.getReasonPhrase(),
+                "CONCURRENT_MODIFICATION",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request) {
+
+        return response(
+                HttpStatus.FORBIDDEN,
+                "You do not have permission to perform this action",
+                request
+        );
+    }
+
 }
