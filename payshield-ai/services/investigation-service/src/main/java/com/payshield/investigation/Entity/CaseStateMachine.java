@@ -1,177 +1,130 @@
+
 package com.payshield.investigation.Entity;
 
 import java.util.Objects;
 import java.util.UUID;
 
 import com.payshield.investigation.Enums.CaseOutcome;
-import com.payshield.investigation.Enums.CaseStatus;
 import com.payshield.investigation.Exceptions.casefile.InvalidCaseStateException;
 
 public class CaseStateMachine {
 
-    // =========================================================
-    // CLAIM
-    // OPEN -> IN_REVIEW
-    // =========================================================
-    public void claim(InvestigationCase investigationCase, UUID actorId) {
+    public void claim(InvestigationCase investigationCase, UUID analystId) {
 
-        Objects.requireNonNull(actorId, "Actor ID is required");
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
+        Objects.requireNonNull(analystId, "Analyst ID cannot be null");
 
-        requireStatus(investigationCase, CaseStatus.OPEN);
+        requireStatus(investigationCase, "OPEN");
 
         if (investigationCase.getAssignedTo() != null) {
             throw new InvalidCaseStateException(
-                    "Cannot claim an already assigned case"
+                    "Case is already assigned"
             );
         }
 
-        investigationCase.claim(actorId);
+        investigationCase.claim(analystId);
     }
 
-    // =========================================================
-    // RELEASE
-    // IN_REVIEW -> OPEN
-    // =========================================================
     public void release(InvestigationCase investigationCase) {
 
-        requireStatus(investigationCase, CaseStatus.IN_REVIEW);
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
+
+        if (investigationCase.getStatus() !=
+                com.payshield.investigation.Enums.CaseStatus.IN_REVIEW
+                && investigationCase.getStatus() !=
+                com.payshield.investigation.Enums.CaseStatus.ESCALATED) {
+
+            throw new InvalidCaseStateException(
+                    "Only IN_REVIEW or ESCALATED cases can be released"
+            );
+        }
 
         investigationCase.release();
     }
 
-    // =========================================================
-    // ESCALATE
-    // IN_REVIEW -> ESCALATED
-    // =========================================================
-    public void escalate(InvestigationCase investigationCase, UUID actorId) {
+    public void escalate(InvestigationCase investigationCase) {
 
-        requireStatus(investigationCase, CaseStatus.IN_REVIEW);
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
 
-        requireAssignedActor(investigationCase, actorId);
+        requireStatus(investigationCase, "IN_REVIEW");
 
         investigationCase.escalate();
     }
 
-    // =========================================================
-    // DE-ESCALATE
-    // ESCALATED -> IN_REVIEW
-    // =========================================================
-    public void deEscalate(
-            InvestigationCase investigationCase,
-            UUID actorId
-    ) {
+    public void deEscalate(InvestigationCase investigationCase) {
 
-        requireStatus(investigationCase, CaseStatus.ESCALATED);
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
 
-        requireAssignedActor(investigationCase, actorId);
+        requireStatus(investigationCase, "ESCALATED");
 
         investigationCase.deEscalate();
     }
 
-    // =========================================================
-    // RESOLVE
-    // IN_REVIEW / ESCALATED -> RESOLVED
-    // =========================================================
     public void resolve(
             InvestigationCase investigationCase,
-            UUID actorId,
-            CaseOutcome outcome
-    ) {
+            CaseOutcome outcome) {
 
-        if (outcome == null) {
-            throw new InvalidCaseStateException(
-                    "Resolution outcome is required"
-            );
-        }
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
+        Objects.requireNonNull(outcome, "Outcome cannot be null");
 
-        CaseStatus currentStatus = investigationCase.getStatus();
-
-        if (currentStatus != CaseStatus.IN_REVIEW
-                && currentStatus != CaseStatus.ESCALATED) {
+        if (investigationCase.getStatus() !=
+                com.payshield.investigation.Enums.CaseStatus.IN_REVIEW
+                && investigationCase.getStatus() !=
+                com.payshield.investigation.Enums.CaseStatus.ESCALATED) {
 
             throw new InvalidCaseStateException(
                     "Only IN_REVIEW or ESCALATED cases can be resolved"
             );
         }
 
-        requireAssignedActor(investigationCase, actorId);
-
         investigationCase.resolve(outcome);
     }
 
-    // =========================================================
-    // CLOSE
-    // RESOLVED -> CLOSED
-    // =========================================================
-    public void close(InvestigationCase investigationCase, UUID actorId) {
+    public void close(InvestigationCase investigationCase) {
 
-        requireStatus(investigationCase, CaseStatus.RESOLVED);
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
 
-        requireAssignedActor(investigationCase, actorId);
+        requireStatus(investigationCase, "RESOLVED");
 
         investigationCase.close();
     }
 
-    // =========================================================
-    // REOPEN
-    // RESOLVED -> IN_REVIEW
-    // =========================================================
-    public void reopen(InvestigationCase investigationCase, UUID actorId) {
+    public void reopen(InvestigationCase investigationCase) {
 
-        requireStatus(investigationCase, CaseStatus.RESOLVED);
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
 
-        requireAssignedActor(investigationCase, actorId);
+        requireStatus(investigationCase, "RESOLVED");
 
         investigationCase.reopen();
     }
 
     public void recordNote(InvestigationCase investigationCase) {
 
-        CaseStatus status = investigationCase.getStatus();
+        Objects.requireNonNull(investigationCase, "Case cannot be null");
 
-        if (status != CaseStatus.IN_REVIEW
-                && status != CaseStatus.ESCALATED
-                && status != CaseStatus.RESOLVED) {
+        var status = investigationCase.getStatus();
+
+        if (status != com.payshield.investigation.Enums.CaseStatus.IN_REVIEW
+                && status != com.payshield.investigation.Enums.CaseStatus.ESCALATED
+                && status != com.payshield.investigation.Enums.CaseStatus.RESOLVED) {
 
             throw new InvalidCaseStateException(
-                    "Notes cannot be added in the current case status"
+                    "Notes can only be added to IN_REVIEW, ESCALATED or RESOLVED cases"
             );
         }
 
         investigationCase.touch();
     }
 
-    // =========================================================
-    // COMMON VALIDATION
-    // =========================================================
     private void requireStatus(
             InvestigationCase investigationCase,
-            CaseStatus expectedStatus
-    ) {
+            String expectedStatus) {
 
-        if (investigationCase.getStatus() != expectedStatus) {
-
+        if (!investigationCase.getStatus().name().equals(expectedStatus)) {
             throw new InvalidCaseStateException(
-                    "Action is not allowed when case status is "
-                    + investigationCase.getStatus()
-            );
-        }
-    }
-
-    private void requireAssignedActor(
-            InvestigationCase investigationCase,
-            UUID actorId
-    ) {
-
-        if (actorId == null) {
-            throw new InvalidCaseStateException(
-                    "Actor ID is required"
-            );
-        }
-
-        if (!actorId.equals(investigationCase.getAssignedTo())) {
-            throw new InvalidCaseStateException(
-                    "Only the assigned analyst can perform this action"
+                    "Invalid case transition. Current status: "
+                            + investigationCase.getStatus()
+                            + ", expected status: " + expectedStatus
             );
         }
     }

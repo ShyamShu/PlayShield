@@ -1,6 +1,7 @@
 package com.payshield.investigation.Exceptions;
 
-import org.springframework.security.access.AccessDeniedException;import java.util.Map;
+import org.springframework.security.access.AccessDeniedException;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -297,11 +298,15 @@ public class GlobalExceptionHandler {
             AccessDeniedException ex,
             HttpServletRequest request) {
 
-        return response(
-                HttpStatus.FORBIDDEN,
+        ApiErrorResponse body = ApiErrorResponse.of(
+                HttpStatus.FORBIDDEN.value(),
+                HttpStatus.FORBIDDEN.getReasonPhrase(),
+                "FORBIDDEN",
                 "You do not have permission to perform this action",
-                request
+                request.getRequestURI()
         );
+
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
 }

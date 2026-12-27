@@ -1,4 +1,3 @@
-
 package com.payshield.investigation.Entity;
 
 import java.util.UUID;
@@ -50,15 +49,8 @@ class CaseStateMachineTest {
 
         stateMachine.claim(investigationCase, analystId);
 
-        assertEquals(
-                CaseStatus.IN_REVIEW,
-                investigationCase.getStatus()
-        );
-
-        assertEquals(
-                analystId,
-                investigationCase.getAssignedTo()
-        );
+        assertEquals(CaseStatus.IN_REVIEW, investigationCase.getStatus());
+        assertEquals(analystId, investigationCase.getAssignedTo());
     }
 
     @Test
@@ -66,12 +58,9 @@ class CaseStateMachineTest {
 
         stateMachine.claim(investigationCase, analystId);
 
+        stateMachine.release(investigationCase);
 
-        assertEquals(
-                CaseStatus.OPEN,
-                investigationCase.getStatus()
-        );
-
+        assertEquals(CaseStatus.OPEN, investigationCase.getStatus());
         assertNull(investigationCase.getAssignedTo());
     }
 
@@ -80,32 +69,21 @@ class CaseStateMachineTest {
 
         stateMachine.claim(investigationCase, analystId);
 
-        stateMachine.escalate(investigationCase, analystId);
+        stateMachine.escalate(investigationCase);
 
-        assertEquals(
-                CaseStatus.ESCALATED,
-                investigationCase.getStatus()
-        );
-
-        assertEquals(
-                analystId,
-                investigationCase.getAssignedTo()
-        );
+        assertEquals(CaseStatus.ESCALATED, investigationCase.getStatus());
+        assertEquals(analystId, investigationCase.getAssignedTo());
     }
 
     @Test
     void shouldDeEscalateCase() {
 
         stateMachine.claim(investigationCase, analystId);
+        stateMachine.escalate(investigationCase);
 
-        stateMachine.escalate(investigationCase, analystId);
+        stateMachine.deEscalate(investigationCase);
 
-        stateMachine.deEscalate(investigationCase, analystId);
-
-        assertEquals(
-                CaseStatus.IN_REVIEW,
-                investigationCase.getStatus()
-        );
+        assertEquals(CaseStatus.IN_REVIEW, investigationCase.getStatus());
     }
 
     @Test
@@ -115,20 +93,14 @@ class CaseStateMachineTest {
 
         stateMachine.resolve(
                 investigationCase,
-                analystId,
                 CaseOutcome.SUSPICIOUS_ACTIVITY
         );
 
-        assertEquals(
-                CaseStatus.RESOLVED,
-                investigationCase.getStatus()
-        );
-
+        assertEquals(CaseStatus.RESOLVED, investigationCase.getStatus());
         assertEquals(
                 CaseOutcome.SUSPICIOUS_ACTIVITY,
                 investigationCase.getOutcome()
         );
-
         assertNotNull(investigationCase.getResolvedAt());
     }
 
@@ -136,44 +108,29 @@ class CaseStateMachineTest {
     void shouldResolveEscalatedCase() {
 
         stateMachine.claim(investigationCase, analystId);
+        stateMachine.escalate(investigationCase);
 
-        stateMachine.escalate(investigationCase, analystId);
+        stateMachine.resolve(investigationCase, CaseOutcome.FALSE_POSITIVE);
 
-        stateMachine.resolve(
-                investigationCase,
-                analystId,
-                CaseOutcome.FALSE_POSITIVE
-        );
-
-        assertEquals(
-                CaseStatus.RESOLVED,
-                investigationCase.getStatus()
-        );
+        assertEquals(CaseStatus.RESOLVED, investigationCase.getStatus());
     }
 
     @Test
     void shouldCloseResolvedCase() {
 
         stateMachine.claim(investigationCase, analystId);
-
         stateMachine.resolve(
                 investigationCase,
-                analystId,
                 CaseOutcome.SUSPICIOUS_ACTIVITY
         );
 
-        stateMachine.close(investigationCase, analystId);
+        stateMachine.close(investigationCase);
 
-        assertEquals(
-                CaseStatus.CLOSED,
-                investigationCase.getStatus()
-        );
-
+        assertEquals(CaseStatus.CLOSED, investigationCase.getStatus());
         assertEquals(
                 CaseOutcome.SUSPICIOUS_ACTIVITY,
                 investigationCase.getOutcome()
         );
-
         assertNotNull(investigationCase.getClosedAt());
     }
 
@@ -181,27 +138,18 @@ class CaseStateMachineTest {
     void shouldReopenResolvedCaseAndClearResolutionData() {
 
         stateMachine.claim(investigationCase, analystId);
-
         stateMachine.resolve(
                 investigationCase,
-                analystId,
                 CaseOutcome.SUSPICIOUS_ACTIVITY
         );
 
-        stateMachine.reopen(investigationCase, analystId);
+        stateMachine.reopen(investigationCase);
 
-        assertEquals(
-                CaseStatus.IN_REVIEW,
-                investigationCase.getStatus()
-        );
-
+        assertEquals(CaseStatus.IN_REVIEW, investigationCase.getStatus());
         assertNull(investigationCase.getOutcome());
-
         assertNull(investigationCase.getResolvedAt());
-
         assertNull(investigationCase.getClosedAt());
-
-        assertNull(investigationCase.getAssignedTo());
+        assertEquals(analystId, investigationCase.getAssignedTo());
     }
 
     // =========================================================
@@ -212,8 +160,7 @@ class CaseStateMachineTest {
     @MethodSource("illegalTransitions")
     void shouldRejectIllegalTransitions(
             CaseStatus initialStatus,
-            String action
-    ) {
+            String action) {
 
         prepareCase(initialStatus);
 
@@ -241,9 +188,8 @@ class CaseStateMachineTest {
                 Arguments.of(CaseStatus.IN_REVIEW, "CLOSE"),
                 Arguments.of(CaseStatus.IN_REVIEW, "REOPEN"),
 
-                // ESCALATED
+                // ESCALATED (release is allowed from here)
                 Arguments.of(CaseStatus.ESCALATED, "CLAIM"),
-                Arguments.of(CaseStatus.ESCALATED, "RELEASE"),
                 Arguments.of(CaseStatus.ESCALATED, "ESCALATE"),
                 Arguments.of(CaseStatus.ESCALATED, "CLOSE"),
                 Arguments.of(CaseStatus.ESCALATED, "REOPEN"),
@@ -277,10 +223,7 @@ class CaseStateMachineTest {
 
         assertThrows(
                 InvalidCaseStateException.class,
-                () -> stateMachine.claim(
-                        investigationCase,
-                        anotherAnalystId
-                )
+                () -> stateMachine.claim(investigationCase, anotherAnalystId)
         );
     }
 
@@ -290,26 +233,8 @@ class CaseStateMachineTest {
         stateMachine.claim(investigationCase, analystId);
 
         assertThrows(
-                InvalidCaseStateException.class,
-                () -> stateMachine.resolve(
-                        investigationCase,
-                        analystId,
-                        null
-                )
-        );
-    }
-
-    @Test
-    void shouldRejectActionByDifferentAnalyst() {
-
-        stateMachine.claim(investigationCase, analystId);
-
-        assertThrows(
-                InvalidCaseStateException.class,
-                () -> stateMachine.escalate(
-                        investigationCase,
-                        anotherAnalystId
-                )
+                NullPointerException.class,
+                () -> stateMachine.resolve(investigationCase, null)
         );
     }
 
@@ -330,18 +255,14 @@ class CaseStateMachineTest {
         }
 
         if (status == CaseStatus.ESCALATED) {
-            stateMachine.escalate(investigationCase, analystId);
+            stateMachine.escalate(investigationCase);
             return;
         }
 
-        stateMachine.resolve(
-                investigationCase,
-                analystId,
-                CaseOutcome.INCONCLUSIVE
-        );
+        stateMachine.resolve(investigationCase, CaseOutcome.INCONCLUSIVE);
 
         if (status == CaseStatus.CLOSED) {
-            stateMachine.close(investigationCase, analystId);
+            stateMachine.close(investigationCase);
         }
     }
 
@@ -352,25 +273,23 @@ class CaseStateMachineTest {
             case "CLAIM" ->
                     stateMachine.claim(investigationCase, analystId);
 
+            case "RELEASE" ->
+                    stateMachine.release(investigationCase);
 
             case "ESCALATE" ->
-                    stateMachine.escalate(investigationCase, analystId);
+                    stateMachine.escalate(investigationCase);
 
             case "DE_ESCALATE" ->
-                    stateMachine.deEscalate(investigationCase, analystId);
+                    stateMachine.deEscalate(investigationCase);
 
             case "RESOLVE" ->
-                    stateMachine.resolve(
-                            investigationCase,
-                            analystId,
-                            CaseOutcome.OTHER
-                    );
+                    stateMachine.resolve(investigationCase, CaseOutcome.OTHER);
 
             case "CLOSE" ->
-                    stateMachine.close(investigationCase, analystId);
+                    stateMachine.close(investigationCase);
 
             case "REOPEN" ->
-                    stateMachine.reopen(investigationCase, analystId);
+                    stateMachine.reopen(investigationCase);
 
             default ->
                     throw new IllegalArgumentException(

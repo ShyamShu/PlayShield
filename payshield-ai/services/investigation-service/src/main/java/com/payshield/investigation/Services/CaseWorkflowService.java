@@ -1,3 +1,4 @@
+
 package com.payshield.investigation.Services;
 
 import java.time.Instant;
@@ -6,10 +7,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.payshield.investigation.Config.InvestigationProperties;
 import com.payshield.investigation.Config.KafkaTopicProperties;
@@ -30,8 +33,6 @@ import com.payshield.investigation.Enums.ActorType;
 import com.payshield.investigation.Enums.AuditAction;
 import com.payshield.investigation.Exceptions.casefile.CaseNotFoundException;
 import com.payshield.investigation.Exceptions.casefile.ConcurrentCaseModificationException;
-import com.payshield.investigation.Repository.AnalystNoteRepository;
-import com.payshield.investigation.Repository.AuditEventRepository;
 import com.payshield.investigation.Repository.InvestigationCaseRepository;
 import com.payshield.investigation.Repository.OutboxEventRepository;
 import com.payshield.investigation.Security.CurrentUser;
@@ -44,32 +45,25 @@ import tools.jackson.databind.ObjectMapper;
 public class CaseWorkflowService {
 
     private final InvestigationCaseRepository caseRepository;
-    private final AnalystNoteRepository noteRepository;
-    private final AuditEventRepository auditRepository;
     private final OutboxEventRepository outboxRepository;
-
-    @PersistenceContext
-    private EntityManager entityManager;
 
     private final InvestigationProperties investigationProperties;
     private final KafkaTopicProperties kafkaTopicProperties;
     private final ObjectMapper objectMapper;
 
-    private final CaseStateMachine stateMachine
-            = new CaseStateMachine();
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    private final CaseStateMachine stateMachine = new CaseStateMachine();
 
     public CaseWorkflowService(
             InvestigationCaseRepository caseRepository,
-            AnalystNoteRepository noteRepository,
-            AuditEventRepository auditRepository,
             OutboxEventRepository outboxRepository,
             InvestigationProperties investigationProperties,
             KafkaTopicProperties kafkaTopicProperties,
-            ObjectMapper objectMapper
-    ) {
+            ObjectMapper objectMapper) {
+
         this.caseRepository = caseRepository;
-        this.noteRepository = noteRepository;
-        this.auditRepository = auditRepository;
         this.outboxRepository = outboxRepository;
         this.investigationProperties = investigationProperties;
         this.kafkaTopicProperties = kafkaTopicProperties;
@@ -81,12 +75,12 @@ public class CaseWorkflowService {
     // OPEN -> IN_REVIEW
     // ANALYST only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse claim(
             UUID caseId,
             ClaimCaseRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
@@ -97,6 +91,7 @@ public class CaseWorkflowService {
         checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
+        UUID previousAssignedTo = investigationCase.getAssignedTo();
 
         stateMachine.claim(investigationCase, actor.id());
 
@@ -105,36 +100,36 @@ public class CaseWorkflowService {
                 actor,
                 fromStatus,
                 AuditAction.CASE_CLAIMED,
-                "CASE_CLAIMED",
                 null,
                 null,
                 null,
                 null,
-                null
+                previousAssignedTo
         );
     }
 
     // =========================================================
     // RELEASE
-    // IN_REVIEW -> OPEN
+    // IN_REVIEW / ESCALATED -> OPEN
     // Assigned analyst OR ADMIN
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse release(
             UUID caseId,
             CaseActionRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalystOrAdmin(investigationCase, actor);
 
+        checkVersion(investigationCase, request.expectedVersion());
+
         String fromStatus = investigationCase.getStatus().name();
+        UUID previousAssignedTo = investigationCase.getAssignedTo();
 
         stateMachine.release(investigationCase);
 
@@ -143,12 +138,11 @@ public class CaseWorkflowService {
                 actor,
                 fromStatus,
                 AuditAction.CASE_RELEASED,
-                "CASE_RELEASED",
                 request.reason(),
                 null,
                 null,
                 null,
-                null
+                previousAssignedTo
         );
     }
 
@@ -157,36 +151,35 @@ public class CaseWorkflowService {
     // IN_REVIEW -> ESCALATED
     // Assigned analyst only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse escalate(
             UUID caseId,
             CaseActionRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
 
-        stateMachine.escalate(investigationCase, actor.id());
+        stateMachine.escalate(investigationCase);
 
         return persistWorkflow(
                 investigationCase,
                 actor,
                 fromStatus,
                 AuditAction.CASE_ESCALATED,
-                "CASE_ESCALATED",
                 request.reason(),
                 null,
                 null,
                 null,
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
@@ -195,36 +188,35 @@ public class CaseWorkflowService {
     // ESCALATED -> IN_REVIEW
     // Assigned analyst only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse deEscalate(
             UUID caseId,
             CaseActionRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
 
-        stateMachine.deEscalate(investigationCase, actor.id());
+        stateMachine.deEscalate(investigationCase);
 
         return persistWorkflow(
                 investigationCase,
                 actor,
                 fromStatus,
                 AuditAction.CASE_DE_ESCALATED,
-                "CASE_DE_ESCALATED",
                 request.reason(),
                 null,
                 null,
                 null,
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
@@ -233,31 +225,30 @@ public class CaseWorkflowService {
     // IN_REVIEW / ESCALATED -> RESOLVED
     // Assigned analyst only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse resolve(
             UUID caseId,
             ResolveCaseRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
 
         stateMachine.resolve(
                 investigationCase,
-                actor.id(),
                 request.outcome()
         );
 
-        // Resolution rationale is stored as a note.
-        // It does NOT generate a second NOTE_ADDED audit event.
+        // Store resolution rationale as an analyst note.
+        // Do not create a separate NOTE_ADDED audit event.
         AnalystNote rationaleNote = new AnalystNote(
                 investigationCase,
                 actor.id(),
@@ -271,12 +262,11 @@ public class CaseWorkflowService {
                 actor,
                 fromStatus,
                 AuditAction.CASE_RESOLVED,
-                "CASE_RESOLVED",
                 request.rationale(),
                 request.outcome().name(),
                 rationaleNote.getId(),
                 request.rationale().length(),
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
@@ -285,36 +275,35 @@ public class CaseWorkflowService {
     // RESOLVED -> CLOSED
     // Assigned analyst only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse close(
             UUID caseId,
             CloseCaseRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
 
-        stateMachine.close(investigationCase, actor.id());
+        stateMachine.close(investigationCase);
 
         return persistWorkflow(
                 investigationCase,
                 actor,
                 fromStatus,
                 AuditAction.CASE_CLOSED,
-                "CASE_CLOSED",
                 null,
                 null,
                 null,
                 null,
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
@@ -323,65 +312,65 @@ public class CaseWorkflowService {
     // RESOLVED -> IN_REVIEW
     // Existing assignee retained
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse reopen(
             UUID caseId,
             CaseActionRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
 
-        stateMachine.reopen(investigationCase, actor.id());
+        stateMachine.reopen(investigationCase);
 
         return persistWorkflow(
                 investigationCase,
                 actor,
                 fromStatus,
                 AuditAction.CASE_REOPENED,
-                "CASE_REOPENED",
                 request.reason(),
                 null,
                 null,
                 null,
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
     // =========================================================
     // ADD NOTE
-    // Allowed: IN_REVIEW, ESCALATED, RESOLVED
+    // IN_REVIEW / ESCALATED / RESOLVED
     // Assigned analyst only
     // =========================================================
+
     @Transactional
     public CaseWorkflowResponse addNote(
             UUID caseId,
             AddNoteRequest request,
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         CurrentUser actor = getCurrentUser(authentication);
 
         InvestigationCase investigationCase = loadCase(caseId);
 
-        checkVersion(investigationCase, request.expectedVersion());
-
         requireAssignedAnalyst(investigationCase, actor);
+
+        checkVersion(investigationCase, request.expectedVersion());
 
         if (request.text().length()
                 > investigationProperties.maxNoteLength()) {
 
-            throw new IllegalArgumentException(
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
                     "Note exceeds maximum allowed length of "
-                    + investigationProperties.maxNoteLength()
+                            + investigationProperties.maxNoteLength()
             );
         }
 
@@ -402,42 +391,39 @@ public class CaseWorkflowService {
                 actor,
                 fromStatus,
                 AuditAction.NOTE_ADDED,
-                "NOTE_ADDED",
                 null,
                 null,
                 note.getId(),
                 request.text().length(),
-                null
+                investigationCase.getAssignedTo()
         );
     }
 
     // =========================================================
     // COMMON PERSISTENCE
     // =========================================================
+
     private CaseWorkflowResponse persistWorkflow(
             InvestigationCase investigationCase,
             CurrentUser actor,
             String fromStatus,
             AuditAction auditAction,
-            String eventAction,
             String reason,
             String outcome,
             UUID noteId,
             Integer noteLength,
-            Void unused
-    ) {
+            UUID previousAssignedTo) {
 
         try {
 
-            // Flush forces the @Version update now.
-            // An optimistic locking exception is caught here.
+            // Force the version update immediately.
             caseRepository.saveAndFlush(investigationCase);
 
         } catch (OptimisticLockingFailureException ex) {
 
             throw new ConcurrentCaseModificationException(
                     "Case was modified by another request. "
-                    + "Refresh and try again."
+                            + "Refresh and try again."
             );
         }
 
@@ -445,17 +431,40 @@ public class CaseWorkflowService {
 
         Long newVersion = investigationCase.getVersion();
 
-        UUID auditId = UUID.randomUUID();
+        String eventAction = auditAction.name();
+
+        // -----------------------------------------------------
+        // AUDIT EVENT
+        // -----------------------------------------------------
 
         Map<String, Object> auditDetails = new LinkedHashMap<>();
 
         auditDetails.put("fromStatus", fromStatus);
         auditDetails.put("toStatus", toStatus);
-        auditDetails.put("reason", reason);
-        auditDetails.put("outcome", outcome);
         auditDetails.put("caseVersion", newVersion);
-        auditDetails.put("noteId", noteId);
-        auditDetails.put("noteLength", noteLength);
+
+        if (reason != null) {
+            auditDetails.put("reason", reason);
+        }
+
+        if (outcome != null) {
+            auditDetails.put("outcome", outcome);
+        }
+
+        if (noteId != null) {
+            auditDetails.put("noteId", noteId);
+            auditDetails.put("noteLength", noteLength);
+        }
+
+        if (auditAction == AuditAction.CASE_CLAIMED
+                || auditAction == AuditAction.CASE_RELEASED) {
+
+            auditDetails.put("previousAssignedTo", previousAssignedTo);
+            auditDetails.put(
+                    "newAssignedTo",
+                    investigationCase.getAssignedTo()
+            );
+        }
 
         AuditEvent auditEvent = new AuditEvent(
                 investigationCase,
@@ -467,10 +476,15 @@ public class CaseWorkflowService {
         );
 
         entityManager.persist(auditEvent);
+
+        // -----------------------------------------------------
+        // INVESTIGATION UPDATED EVENT
+        // -----------------------------------------------------
+
         UUID eventId = UUID.randomUUID();
 
-        InvestigationUpdatedPayload payload
-                = new InvestigationUpdatedPayload(
+        InvestigationUpdatedPayload payload =
+                new InvestigationUpdatedPayload(
                         investigationCase.getId(),
                         investigationCase.getAlert().getTransactionId(),
                         eventAction,
@@ -479,14 +493,13 @@ public class CaseWorkflowService {
                         actor.id(),
                         investigationCase.getAssignedTo(),
                         outcome,
-                        reason,
                         noteId,
                         noteLength,
                         newVersion
                 );
 
-        InvestigationUpdatedEvent event
-                = new InvestigationUpdatedEvent(
+        InvestigationUpdatedEvent event =
+                new InvestigationUpdatedEvent(
                         eventId,
                         "INVESTIGATION_UPDATED",
                         1,
@@ -496,6 +509,10 @@ public class CaseWorkflowService {
                         Instant.now(),
                         payload
                 );
+
+        // -----------------------------------------------------
+        // OUTBOX EVENT
+        // -----------------------------------------------------
 
         OutboxEvent outboxEvent = new OutboxEvent(
                 eventId,
@@ -517,11 +534,12 @@ public class CaseWorkflowService {
     // =========================================================
     // COMMON VALIDATION
     // =========================================================
+
     private InvestigationCase loadCase(UUID caseId) {
 
         return caseRepository.findById(caseId)
-                .orElseThrow(()
-                        -> new CaseNotFoundException(
+                .orElseThrow(() ->
+                        new CaseNotFoundException(
                                 "Case not found: " + caseId
                         )
                 );
@@ -529,8 +547,7 @@ public class CaseWorkflowService {
 
     private void checkVersion(
             InvestigationCase investigationCase,
-            Long expectedVersion
-    ) {
+            Long expectedVersion) {
 
         if (expectedVersion == null
                 || !expectedVersion.equals(
@@ -538,14 +555,13 @@ public class CaseWorkflowService {
 
             throw new ConcurrentCaseModificationException(
                     "Case was modified by another request. "
-                    + "Refresh and try again."
+                            + "Refresh and try again."
             );
         }
     }
 
     private CurrentUser getCurrentUser(
-            Authentication authentication
-    ) {
+            Authentication authentication) {
 
         return CurrentUser.from(authentication);
     }
@@ -553,6 +569,7 @@ public class CaseWorkflowService {
     private void requireRole(CurrentUser actor, String role) {
 
         if (!actor.hasRole(role)) {
+
             throw new AccessDeniedException(
                     "You do not have permission to perform this action"
             );
@@ -561,8 +578,7 @@ public class CaseWorkflowService {
 
     private void requireAssignedAnalyst(
             InvestigationCase investigationCase,
-            CurrentUser actor
-    ) {
+            CurrentUser actor) {
 
         requireRole(actor, "ANALYST");
 
@@ -576,21 +592,21 @@ public class CaseWorkflowService {
 
     private void requireAssignedAnalystOrAdmin(
             InvestigationCase investigationCase,
-            CurrentUser actor
-    ) {
+            CurrentUser actor) {
 
-        boolean assignedAnalyst
-                = actor.hasRole("ANALYST")
-                && actor.id().equals(
-                        investigationCase.getAssignedTo()
-                );
+        boolean assignedAnalyst =
+                actor.hasRole("ANALYST")
+                        && actor.id().equals(
+                                investigationCase.getAssignedTo()
+                        );
 
         boolean admin = actor.hasRole("ADMIN");
 
         if (!assignedAnalyst && !admin) {
+
             throw new AccessDeniedException(
                     "Only the assigned analyst or an administrator "
-                    + "can release this case"
+                            + "can release this case"
             );
         }
     }
@@ -598,9 +614,9 @@ public class CaseWorkflowService {
     // =========================================================
     // RESPONSE MAPPING
     // =========================================================
+
     private CaseWorkflowResponse toResponse(
-            InvestigationCase investigationCase
-    ) {
+            InvestigationCase investigationCase) {
 
         var alert = investigationCase.getAlert();
 
