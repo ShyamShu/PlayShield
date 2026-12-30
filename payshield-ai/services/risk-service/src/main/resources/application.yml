@@ -1,10 +1,8 @@
 
-server:
-  port: 8083
-  shutdown: graceful
-  
-
 spring:
+  config:
+    import: optional:file:./.env[.properties]
+
   application:
     name: risk-service
 
@@ -18,12 +16,16 @@ spring:
       include-binding-errors: never
 
   datasource:
-    url: ${RISK_DB_URL:jdbc:postgresql://localhost:5433/risk_db}
-    username: ${RISK_DB_USER:risk_user}
+    url: ${RISK_DB_URL}
+    username: ${RISK_DB_USER}
     password: ${RISK_DB_PASSWORD}
+
     hikari:
-      maximum-pool-size: 10
-      connection-timeout: 5000
+      maximum-pool-size: ${RISK_DB_POOL_SIZE:10}
+      minimum-idle: ${RISK_DB_MIN_IDLE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
+      max-lifetime: ${DB_MAX_LIFETIME:1800000}
+      pool-name: RiskHikariPool
 
   jpa:
     open-in-view: false
@@ -42,10 +44,10 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+          jwk-set-uri: ${IDENTITY_JWKS_URI}
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9093}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
     consumer:
       group-id: risk-service
@@ -63,7 +65,11 @@ spring:
 
     listener:
       ack-mode: record
-      concurrency: 1
+      concurrency: ${RISK_KAFKA_CONCURRENCY:1}
+
+server:
+  port: ${RISK_SERVICE_PORT:8083}
+  shutdown: graceful
 
 payshield:
   security:
@@ -73,24 +79,25 @@ payshield:
 
   kafka:
     topics:
-      transaction-submitted: transaction-submitted
-      transaction-submitted-dlt: transaction-submitted.DLT
-      risk-evaluated: risk-evaluated
+      transaction-submitted: ${KAFKA_TOPIC_TRANSACTION_SUBMITTED:transaction-submitted}
+      transaction-submitted-dlt: ${KAFKA_TOPIC_TRANSACTION_SUBMITTED_DLT:transaction-submitted.DLT}
+      risk-evaluated: ${KAFKA_TOPIC_RISK_EVALUATED:risk-evaluated}
 
-    partitions: 3
-    dlt-replication-factor: 1
+    partitions: ${KAFKA_PARTITIONS:3}
+    dlt-replication-factor: ${KAFKA_DLT_REPLICATION_FACTOR:1}
 
     retry:
-      max-attempts: 4
-      initial-backoff: 1s
-      multiplier: 2.0
-      max-backoff: 5s
+      max-attempts: ${KAFKA_RETRY_MAX_ATTEMPTS:4}
+      initial-backoff: ${KAFKA_RETRY_INITIAL_BACKOFF:1s}
+      multiplier: ${KAFKA_RETRY_MULTIPLIER:2.0}
+      max-backoff: ${KAFKA_RETRY_MAX_BACKOFF:5s}
 
   risk:
-    history-retention-days: 90
+    history-retention-days: ${RISK_HISTORY_RETENTION_DAYS:90}
+
     outbox:
-      poll-interval: 1s
-      batch-size: 50
+      poll-interval: ${RISK_OUTBOX_POLL_INTERVAL:1s}
+      batch-size: ${RISK_OUTBOX_BATCH_SIZE:50}
 
 management:
   endpoints:
@@ -105,5 +112,8 @@ management:
         enabled: true
 
 logging:
+  level:
+    root: INFO
+    com.payshield: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{correlationId:-}]"

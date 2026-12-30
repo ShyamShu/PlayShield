@@ -1,7 +1,8 @@
-server:
-  port: 8080
-  shutdown: graceful
+
 spring:
+  config:
+    import: optional:file:./.env[.properties]
+
   application:
     name: api-gateway
 
@@ -14,34 +15,39 @@ spring:
         webmvc:
           routes:
             - id: identity
-              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              uri: ${IDENTITY_SERVICE_URL}
               predicates:
                 - Path=/api/v1/auth/**,/api/v1/users/**
 
             - id: transactions
-              uri: ${TRANSACTION_SERVICE_URL:http://localhost:8082}
+              uri: ${TRANSACTION_SERVICE_URL}
               predicates:
                 - Path=/api/v1/transactions/**
 
             - id: risk
-              uri: ${RISK_SERVICE_URL:http://localhost:8083}
+              uri: ${RISK_SERVICE_URL}
               predicates:
                 - Path=/api/v1/risk-results/**,/api/v1/rulesets/**
 
             - id: investigation
-              uri: ${INVESTIGATION_SERVICE_URL:http://localhost:8084}
+              uri: ${INVESTIGATION_SERVICE_URL}
               predicates:
                 - Path=/api/v1/alerts/**,/api/v1/cases/**
 
   http:
     clients:
-      connect-timeout: 2s
-      read-timeout: 30s
+      connect-timeout: ${HTTP_CONNECT_TIMEOUT:2s}
+      read-timeout: ${HTTP_READ_TIMEOUT:30s}
+
   web:
     error:
       include-message: never
       include-stacktrace: never
       include-binding-errors: never
+
+server:
+  port: ${API_GATEWAY_PORT:8080}
+  shutdown: graceful
 
 payshield:
   security:
@@ -51,13 +57,13 @@ payshield:
       public-key: ${JWT_PUBLIC_KEY}
 
   gateway:
-    max-body-bytes: 1048576
+    max-body-bytes: ${GATEWAY_MAX_BODY_BYTES:1048576}
     trust-forwarded-for: ${TRUST_FORWARDED_FOR:false}
 
     rate-limit:
-      login-per-minute: 10
-      refresh-per-minute: 30
-      general-per-minute: 300
+      login-per-minute: ${LOGIN_RATE_LIMIT:10}
+      refresh-per-minute: ${REFRESH_RATE_LIMIT:30}
+      general-per-minute: ${GENERAL_RATE_LIMIT:300}
 
 management:
   endpoints:
@@ -72,5 +78,8 @@ management:
         enabled: true
 
 logging:
+  level:
+    root: INFO
+    com.payshield: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{correlationId:-}]"

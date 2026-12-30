@@ -1,8 +1,8 @@
-server:
-  port: 8084
-  shutdown: graceful
 
 spring:
+  config:
+    import: optional:file:./.env[.properties]
+
   application:
     name: investigation-service
 
@@ -16,12 +16,16 @@ spring:
       include-binding-errors: never
 
   datasource:
-    url: ${INVESTIGATION_DB_URL:jdbc:postgresql://localhost:5433/investigation_db}
-    username: ${INVESTIGATION_DB_USER:investigation_user}
+    url: ${INVESTIGATION_DB_URL}
+    username: ${INVESTIGATION_DB_USER}
     password: ${INVESTIGATION_DB_PASSWORD}
+
     hikari:
-      maximum-pool-size: 10
-      connection-timeout: 5000
+      maximum-pool-size: ${INVESTIGATION_DB_POOL_SIZE:10}
+      minimum-idle: ${INVESTIGATION_DB_MIN_IDLE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
+      max-lifetime: ${DB_MAX_LIFETIME:1800000}
+      pool-name: InvestigationHikariPool
 
   jpa:
     open-in-view: false
@@ -40,10 +44,10 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${IDENTITY_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
+          jwk-set-uri: ${IDENTITY_JWKS_URI}
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9093}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
     consumer:
       group-id: investigation-service
@@ -61,7 +65,11 @@ spring:
 
     listener:
       ack-mode: record
-      concurrency: 1
+      concurrency: ${INVESTIGATION_KAFKA_CONCURRENCY:1}
+
+server:
+  port: ${INVESTIGATION_SERVICE_PORT:8084}
+  shutdown: graceful
 
 payshield:
   security:
@@ -71,29 +79,28 @@ payshield:
 
   kafka:
     topics:
-      risk-evaluated: risk-evaluated
-      risk-evaluated-dlt: risk-evaluated.DLT
-      alert-created: alert-created
-      investigation-updated: investigation-updated
+      risk-evaluated: ${KAFKA_TOPIC_RISK_EVALUATED:risk-evaluated}
+      risk-evaluated-dlt: ${KAFKA_TOPIC_RISK_EVALUATED_DLT:risk-evaluated.DLT}
+      alert-created: ${KAFKA_TOPIC_ALERT_CREATED:alert-created}
+      investigation-updated: ${KAFKA_TOPIC_INVESTIGATION_UPDATED:investigation-updated}
 
-    partitions: 3
-    dlt-replication-factor: 1
+    partitions: ${KAFKA_PARTITIONS:3}
+    dlt-replication-factor: ${KAFKA_DLT_REPLICATION_FACTOR:1}
 
     retry:
-      max-attempts: 4
-      initial-backoff: 1s
-      multiplier: 2.0
-      max-backoff: 5s
+      max-attempts: ${KAFKA_RETRY_MAX_ATTEMPTS:4}
+      initial-backoff: ${KAFKA_RETRY_INITIAL_BACKOFF:1s}
+      multiplier: ${KAFKA_RETRY_MULTIPLIER:2.0}
+      max-backoff: ${KAFKA_RETRY_MAX_BACKOFF:5s}
 
   investigation:
-    # Lowest risk category that creates an alert
-    alert-threshold: MEDIUM
-    max-page-size: 100
-    max-note-length: 2000
+    alert-threshold: ${INVESTIGATION_ALERT_THRESHOLD:MEDIUM}
+    max-page-size: ${INVESTIGATION_MAX_PAGE_SIZE:100}
+    max-note-length: ${INVESTIGATION_MAX_NOTE_LENGTH:2000}
 
     outbox:
-      poll-interval: 1s
-      batch-size: 50
+      poll-interval: ${INVESTIGATION_OUTBOX_POLL_INTERVAL:1s}
+      batch-size: ${INVESTIGATION_OUTBOX_BATCH_SIZE:50}
 
 management:
   endpoints:
@@ -108,5 +115,8 @@ management:
         enabled: true
 
 logging:
+  level:
+    root: INFO
+    com.payshield: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{correlationId:-}]"
