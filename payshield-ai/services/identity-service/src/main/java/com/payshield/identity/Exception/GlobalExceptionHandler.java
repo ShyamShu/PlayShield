@@ -1,6 +1,5 @@
 package com.payshield.identity.Exception;
 
-
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -35,20 +34,14 @@ public class GlobalExceptionHandler {
             MethodArgumentNotValidException ex,
             HttpServletRequest request) {
 
-        List<FieldValidationError> fieldErrors =
-                ex.getBindingResult()
-                        .getFieldErrors()
-                        .stream()
-                        .map(this::toFieldError)
-                        .toList();
+        List<FieldValidationError> fieldErrors = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(this::toFieldError)
+                .toList();
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                Errorcode.VALIDATION_FAILED,
-                "Request validation failed",
-                request,
-                fieldErrors
-        );
+        return buildResponse(HttpStatus.BAD_REQUEST, Errorcode.VALIDATION_FAILED,
+                "Request validation failed", request, fieldErrors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -56,21 +49,15 @@ public class GlobalExceptionHandler {
             ConstraintViolationException ex,
             HttpServletRequest request) {
 
-        List<FieldValidationError> fieldErrors =
-                ex.getConstraintViolations()
-                        .stream()
-                        .map(v -> new FieldValidationError(
-                                v.getPropertyPath().toString(),
-                                v.getMessage()))
-                        .toList();
+        List<FieldValidationError> fieldErrors = ex.getConstraintViolations()
+                .stream()
+                .map(v -> new FieldValidationError(
+                        v.getPropertyPath().toString(),
+                        v.getMessage()))
+                .toList();
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                Errorcode.VALIDATION_FAILED,
-                "Request validation failed",
-                request,
-                fieldErrors
-        );
+        return buildResponse(HttpStatus.BAD_REQUEST, Errorcode.VALIDATION_FAILED,
+                "Request validation failed", request, fieldErrors);
     }
 
     @ExceptionHandler({
@@ -82,13 +69,8 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request) {
 
-        return buildResponse(
-                HttpStatus.BAD_REQUEST,
-                Errorcode.INVALID_REQUEST,
-                "Invalid request",
-                request,
-                List.of()
-        );
+        return buildResponse(HttpStatus.BAD_REQUEST, Errorcode.INVALID_REQUEST,
+                "Invalid request", request, List.of());
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
@@ -161,7 +143,6 @@ public class GlobalExceptionHandler {
         );
     }
 
-
     @ExceptionHandler(InvalidTokenException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidToken(
             InvalidTokenException ex,
@@ -190,7 +171,89 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ApiErrorResponse> handleEmailExists(
+            EmailAlreadyExistsException ex,
+            HttpServletRequest request) {
 
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                Errorcode.EMAIL_ALREADY_EXISTS,
+                "An account with this email already exists",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidRefreshToken(
+            InvalidRefreshTokenException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.UNAUTHORIZED,
+                Errorcode.INVALID_REFRESH_TOKEN,
+                "Invalid refresh token",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(AccountDisabledException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccountDisabled(
+            AccountDisabledException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.FORBIDDEN,
+                Errorcode.ACCOUNT_DISABLED,
+                "Account is disabled",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(BusinessRuleViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleBusinessRule(
+            BusinessRuleViolationException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                Errorcode.BUSINESS_RULE_VIOLATION,
+                ex.getMessage(),
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(
+            AccessDeniedException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.FORBIDDEN,
+                Errorcode.ACCESS_DENIED,
+                "You do not have permission to access this resource",
+                request,
+                List.of()
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuthentication(
+            AuthenticationException ex,
+            HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.UNAUTHORIZED,
+                Errorcode.UNAUTHORIZED,
+                "Authentication is required or invalid",
+                request,
+                List.of()
+        );
+    }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleIntegrityViolation(
@@ -200,13 +263,8 @@ public class GlobalExceptionHandler {
         log.warn("Database integrity constraint violation. traceId={}",
                 traceId(request));
 
-        return buildResponse(
-                HttpStatus.CONFLICT,
-                Errorcode.DUPLICATE_RESOURCE,
-                "The request conflicts with existing data",
-                request,
-                List.of()
-        );
+        return buildResponse(HttpStatus.CONFLICT, Errorcode.DUPLICATE_RESOURCE,
+                "The request conflicts with existing data", request, List.of());
     }
 
     @ExceptionHandler(Exception.class)
@@ -214,18 +272,12 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request) {
 
-        String traceId = traceId(request);
-
         log.error("Unexpected identity-service error. traceId={}",
-                traceId, ex);
+                traceId(request), ex);
 
-        return buildResponse(
-                HttpStatus.INTERNAL_SERVER_ERROR,
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
                 Errorcode.INTERNAL_SERVER_ERROR,
-                "An unexpected error occurred",
-                request,
-                List.of()
-        );
+                "An unexpected error occurred", request, List.of());
     }
 
     private FieldValidationError toFieldError(FieldError error) {
@@ -233,8 +285,7 @@ public class GlobalExceptionHandler {
                 error.getField(),
                 error.getDefaultMessage() != null
                         ? error.getDefaultMessage()
-                        : "Invalid value"
-        );
+                        : "Invalid value");
     }
 
     private ResponseEntity<ApiErrorResponse> buildResponse(
@@ -252,68 +303,25 @@ public class GlobalExceptionHandler {
                 message,
                 request.getRequestURI(),
                 traceId(request),
-                fieldErrors
-        );
+                fieldErrors);
 
         return ResponseEntity.status(status).body(body);
     }
 
+    // Reuses the request's trace ID, then a well-formed X-Trace-Id header,
+    // and otherwise generates one.
     private String traceId(HttpServletRequest request) {
-        Object existing = request.getAttribute("traceId");
-
-        if (existing instanceof String value && !value.isBlank()) {
+        if (request.getAttribute("traceId") instanceof String value
+                && !value.isBlank()) {
             return value;
         }
 
-        String traceId = UUID.randomUUID().toString();
+        String header = request.getHeader("X-Trace-Id");
+        String traceId = header != null && header.matches("[A-Za-z0-9-]{1,64}")
+                ? header
+                : UUID.randomUUID().toString();
+
         request.setAttribute("traceId", traceId);
         return traceId;
     }
-
-
-    @ExceptionHandler(AccessDeniedException.class)
-        public ResponseEntity<ApiErrorResponse> handleAccessDenied(
-                AccessDeniedException ex,
-                HttpServletRequest request) {
-
-        ApiErrorResponse response = new ApiErrorResponse(
-                OffsetDateTime.now(),
-                HttpStatus.FORBIDDEN.value(),
-                HttpStatus.FORBIDDEN.getReasonPhrase(),
-                "FORBIDDEN",
-                "You do not have permission to access this resource",
-                request.getRequestURI(),
-                getTraceId(request),
-                List.of()
-        );
-
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(response);
-        }
-
-        @ExceptionHandler(AuthenticationException.class)
-        public ResponseEntity<ApiErrorResponse> handleAuthentication(
-                AuthenticationException ex,
-                HttpServletRequest request) {
-
-        ApiErrorResponse response = new ApiErrorResponse(
-                OffsetDateTime.now(),
-                HttpStatus.UNAUTHORIZED.value(),
-                HttpStatus.UNAUTHORIZED.getReasonPhrase(),
-                "UNAUTHORIZED",
-                "Authentication is required or invalid",
-                request.getRequestURI(),
-                getTraceId(request),
-                List.of()
-        );
-
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
-        }
-
-        private String getTraceId(HttpServletRequest request) {
-                String traceId = request.getHeader("X-Trace-Id");
-                return traceId != null && !traceId.isBlank()
-                        ? traceId
-                        : "N/A";
-        }
 }
-
