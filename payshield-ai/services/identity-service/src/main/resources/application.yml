@@ -1,33 +1,72 @@
-server:
-  port: 8081
 
 spring:
   config:
-      import: optional:file:.env[.properties]
+    import: optional:file:./.env[.properties]
+
   application:
     name: identity-service
+
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
   datasource:
-    url: ${IDENTITY_DB_URL:jdbc:postgresql://localhost:5433/identity_db}
-    username: ${IDENTITY_DB_USER:identity_user}
+    url: ${IDENTITY_DB_URL}
+    username: ${IDENTITY_DB_USER}
     password: ${IDENTITY_DB_PASSWORD}
+
+    hikari:
+      maximum-pool-size: ${IDENTITY_DB_POOL_SIZE:10}
+      minimum-idle: ${IDENTITY_DB_MIN_IDLE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:5000}
+      max-lifetime: ${DB_MAX_LIFETIME:1800000}
+      pool-name: IdentityHikariPool
+
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
   flyway:
     enabled: true
+    locations: classpath:db/migration
+
+web:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+server:
+  port: ${IDENTITY_SERVICE_PORT:8081}
+  shutdown: graceful
+
+payshield:
+  jwt:
+    issuer: ${JWT_ISSUER}
+    audience: ${JWT_AUDIENCE}
+    private-key: ${JWT_PRIVATE_KEY}
+    public-key: ${JWT_PUBLIC_KEY}
+    access-token-ttl-minutes: ${JWT_ACCESS_TOKEN_TTL_MINUTES:15}
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+
   endpoint:
     health:
       show-details: never
+      probes:
+        enabled: true
 
-payshield:
-  jwt:
-    issuer: ${JWT_ISSUER}
-    audience: ${JWT_AUDIENCE}
-    access-token-ttl-minutes: 15
+logging:
+  level:
+    root: INFO
+    com.payshield: INFO
+  pattern:
+    level: "%5p [${spring.application.name:},%X{correlationId:-}]"
