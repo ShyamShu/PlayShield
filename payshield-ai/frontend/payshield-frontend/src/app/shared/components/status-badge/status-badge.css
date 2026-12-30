@@ -1,0 +1,36 @@
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.status-open {
+  background: #DBEAFE;
+  color: #1D4ED8;
+}
+
+.status-review {
+  background: #CCFBF1;
+  color: #0F766E;
+}
+
+.status-escalated {
+  background: #FEE2E2;
+  color: #B91C1C;
+}
+
+.status-resolved {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.status-closed {
+  background: #F1F5F9;
+  color: #475569;
+}

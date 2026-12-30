@@ -3,6 +3,7 @@ package com.payshield.identity.Config;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -33,7 +34,8 @@ public class SecurityConfig {
     @SuppressWarnings("unused")
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-           .csrf(AbstractHttpConfigurer::disable) // Stateless API; revisit when refresh-token cookie is added
+           .csrf(AbstractHttpConfigurer::disable)
+           .cors(Customizer.withDefaults()) // Stateless API; revisit when refresh-token cookie is added
             .sessionManagement(s ->
                 s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )

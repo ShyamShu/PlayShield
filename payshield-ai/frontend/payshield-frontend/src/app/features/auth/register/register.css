@@ -1,0 +1,15 @@
+
+:host {
+  display: block;
+  min-height: 100vh;
+}
+
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline-offset: 3px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}

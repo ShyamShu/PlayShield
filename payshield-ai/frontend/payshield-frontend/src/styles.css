@@ -1,1 +1,103 @@
 /* You can add global styles to this file, and also import other style files */
+
+@import "tailwindcss";
+
+/* =================================
+   PayShield Design Tokens
+================================= */
+
+:root {
+
+  /* Brand Colors */
+  --color-navy: #10243A;
+  --color-navy-light: #183651;
+  --color-teal: #0D9488;
+  --color-teal-light: #CCFBF1;
+
+  /* Neutral Colors */
+  --color-white: #FFFFFF;
+  --color-slate-50: #F8FAFC;
+  --color-slate-100: #F1F5F9;
+  --color-slate-200: #E2E8F0;
+  --color-slate-300: #CBD5E1;
+  --color-slate-500: #64748B;
+  --color-slate-700: #334155;
+  --color-slate-900: #0F172A;
+
+  /* Risk Colors */
+  --color-risk-low: #16A34A;
+  --color-risk-medium: #D97706;
+  --color-risk-high: #DC2626;
+
+  /* Case Status Colors */
+  --color-status-open: #2563EB;
+  --color-status-review: #0D9488;
+  --color-status-escalated: #DC2626;
+  --color-status-resolved: #16A34A;
+  --color-status-closed: #64748B;
+
+  /* Typography */
+  --font-family-primary: Inter, sans-serif;
+
+  /* Font Sizes */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-2xl: 1.5rem;
+
+  /* Spacing */
+  --spacing-page: 1.5rem;
+  --spacing-card: 1.25rem;
+
+  /* Border Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+/* =================================
+   Global Styles
+================================= */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-base);
+  background-color: var(--color-slate-50);
+  color: var(--color-slate-900);
+}
+
+/* =================================
+   Accessibility
+================================= */
+
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 3px;
+}
