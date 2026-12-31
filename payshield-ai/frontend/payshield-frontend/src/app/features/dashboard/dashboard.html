@@ -1,0 +1,132 @@
+
+<div class="dashboard">
+
+  <!-- Welcome section -->
+  <section class="welcome-section">
+    <div>
+      <p class="eyebrow">OVERVIEW</p>
+
+      <h1>Risk Monitoring Dashboard</h1>
+
+      <p class="welcome-description">
+        Monitor transactions, identify suspicious activity
+        and manage payment risks in one place.
+      </p>
+    </div>
+
+    <div class="dashboard-date">
+      <span class="status-dot"></span>
+      Demo Environment
+    </div>
+  </section>
+
+  <!-- Statistics -->
+  <section class="stats-grid">
+
+    @for (stat of stats; track stat.title) {
+      <div class="stat-card">
+
+        <div class="stat-top">
+          <span class="stat-title">{{ stat.title }}</span>
+
+          <span class="stat-icon">
+            @switch (stat.icon) {
+              @case ('transactions') {
+                <span>↗</span>
+              }
+              @case ('approved') {
+                <span>✓</span>
+              }
+              @case ('flagged') {
+                <span>⚑</span>
+              }
+              @case ('blocked') {
+                <span>⊘</span>
+              }
+            }
+          </span>
+        </div>
+
+        <h2>{{ stat.value }}</h2>
+
+        <div class="stat-bottom">
+          <span>{{ stat.change }}</span>
+          <small>{{ stat.description }}</small>
+        </div>
+
+      </div>
+    }
+
+  </section>
+
+  <!-- Transaction table -->
+  <section class="transactions-section">
+
+    <div class="section-heading">
+      <div>
+        <h2>Recent Transactions</h2>
+        <p>Latest payment activity in the monitoring environment.</p>
+      </div>
+
+      <a routerLink="/transactions" class="view-all">
+        View all transactions →
+      </a>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+
+        <thead>
+          <tr>
+            <th>Transaction ID</th>
+            <th>Customer</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Risk Level</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (transaction of recentTransactions; track transaction.id) {
+            <tr>
+              <td class="transaction-id">{{ transaction.id }}</td>
+              <td>{{ transaction.customer }}</td>
+              <td class="amount">{{ transaction.amount }}</td>
+
+              <td>
+                <span
+                  class="status-badge"
+                  [class.approved]="transaction.status === 'Approved'"
+                  [class.flagged]="transaction.status === 'Flagged'"
+                  [class.blocked]="transaction.status === 'Blocked'">
+                  {{ transaction.status }}
+                </span>
+              </td>
+
+              <td>
+                <span
+                  class="risk-badge"
+                  [class.low]="transaction.risk === 'Low'"
+                  [class.medium]="transaction.risk === 'Medium'"
+                  [class.high]="transaction.risk === 'High'"
+                  [class.critical]="transaction.risk === 'Critical'">
+                  {{ transaction.risk }}
+                </span>
+              </td>
+
+              <td class="time">{{ transaction.time }}</td>
+            </tr>
+          }
+        </tbody>
+
+      </table>
+    </div>
+
+    <p class="demo-note">
+      Demo data only · No real payment transactions are processed.
+    </p>
+
+  </section>
+
+</div>

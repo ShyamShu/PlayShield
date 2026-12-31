@@ -1,0 +1,392 @@
+<div class="transactions-page">
+
+    <!-- Page Header -->
+    <section class="page-heading">
+        <div>
+            <p class="eyebrow">PAYMENT OPERATIONS</p>
+            <h1>Transactions</h1>
+            <p class="subtitle">
+                Monitor and review payment transactions.
+            </p>
+        </div>
+
+        <div class="heading-actions">
+
+            <div class="record-count">
+                {{ totalElements() }} transactions
+            </div>
+
+            @if (isAdmin()) {
+            <button type="button" class="create-button" (click)="openCreateForm()">
+                + New Transaction
+            </button>
+            }
+
+        </div>
+    </section>
+    @if (showCreateForm()) {
+    <div class="create-overlay" (click)="closeCreateForm()">
+
+        <div class="create-panel" role="dialog" aria-modal="true" aria-label="Create transaction"
+            (click)="$event.stopPropagation()">
+
+            <app-create-transaction (transactionCreated)="onTransactionCreated()" (cancelled)="closeCreateForm()">
+            </app-create-transaction>
+
+        </div>
+
+    </div>
+    }
+
+    <!-- Filters -->
+    <section class="filter-card">
+
+        <div class="filter-heading">
+            <div>
+                <h2>Filter transactions</h2>
+                <p>Refine the transaction records.</p>
+            </div>
+
+            <button class="clear-button" type="button" (click)="clearFilters()">
+                Clear filters
+            </button>
+        </div>
+
+        <div class="filter-grid">
+
+            <input type="text" placeholder="Customer reference" [value]="customerRef()"
+                (input)="customerRef.set($any($event.target).value)" />
+
+            <input type="text" placeholder="Merchant reference" [value]="merchantRef()"
+                (input)="merchantRef.set($any($event.target).value)" />
+
+            <select [value]="paymentStatus()" (change)="paymentStatus.set($any($event.target).value)">
+                <option value="">All payment statuses</option>
+                <option value="AUTHORIZED">Authorized</option>
+                <option value="DECLINED">Declined</option>
+                <option value="FAILED">Failed</option>
+            </select>
+
+            <select [value]="transactionType()" (change)="transactionType.set($any($event.target).value)">
+                <option value="">All transaction types</option>
+                <option value="PURCHASE">Purchase</option>
+                <option value="REFUND">Refund</option>
+                <option value="TRANSFER">Transfer</option>
+                <option value="WITHDRAWAL">Withdrawal</option>
+            </select>
+
+            <select [value]="channel()" (change)="channel.set($any($event.target).value)">
+                <option value="">All channels</option>
+                <option value="ONLINE">Online</option>
+                <option value="MOBILE">Mobile</option>
+                <option value="CARD_PRESENT">Card present</option>
+                <option value="ATM">ATM</option>
+            </select>
+
+            <input type="text" placeholder="Currency (e.g. INR)" maxlength="3" [value]="currency()"
+                (input)="currency.set($any($event.target).value)" />
+
+            <div class="date-filter">
+                <label for="fromDate">From date</label>
+                <input id="fromDate" type="date" [value]="fromDate()" [max]="toDate() || null"
+                    (change)="fromDate.set($any($event.target).value)" />
+            </div>
+
+            <div class="date-filter">
+                <label for="toDate">To date</label>
+                <input id="toDate" type="date" [value]="toDate()" [min]="fromDate() || null"
+                    (change)="toDate.set($any($event.target).value)" />
+            </div>
+
+        </div>
+
+        <div class="filter-actions">
+            <button type="button" class="apply-button" [disabled]="isLoading()" (click)="applyFilters()">
+                Apply filters
+            </button>
+        </div>
+
+    </section>
+
+    <!-- Transactions Table -->
+    <section class="table-card">
+
+        <div class="table-heading">
+            <div>
+                <h2>All Transactions</h2>
+                <p>Transaction records from the payment service.</p>
+            </div>
+
+            <button type="button" class="refresh-button" [disabled]="isLoading()" (click)="loadTransactions()">
+                ↻ Refresh
+            </button>
+        </div>
+
+        @if (isLoading()) {
+
+        <div class="message-state">
+            <div class="spinner"></div>
+            <p>Loading transactions...</p>
+        </div>
+
+        } @else if (errorMessage()) {
+
+        <div class="message-state error-state">
+            <p>{{ errorMessage() }}</p>
+
+            <button type="button" (click)="loadTransactions()">
+                Try again
+            </button>
+        </div>
+
+        } @else if (transactions().length === 0) {
+
+        <div class="message-state">
+            <p>No transactions found.</p>
+            <span>Try changing or clearing your filters.</span>
+        </div>
+
+        } @else {
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Transaction ID</th>
+                        <th>Customer</th>
+                        <th>Merchant</th>
+                        <th>Amount</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Channel</th>
+                        <th>Occurred At</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @for (
+                    transaction of transactions();
+                    track transaction.id
+                    ) {
+
+                    <tr class="clickable-row" tabindex="0" role="button"
+                        [attr.aria-label]="'View transaction ' + transaction.id"
+                        (click)="openTransactionDetails(transaction.id)"
+                        (keydown.enter)="openTransactionDetails(transaction.id)">
+
+                        <td class="transaction-id">
+                            {{ transaction.id }}
+                        </td>
+
+                        <td>
+                            {{ transaction.customerRef }}
+                        </td>
+
+                        <td>
+                            {{ transaction.merchantRef }}
+                        </td>
+
+                        <td class="amount">
+                            {{ transaction.amount | number:'1.2-2' }}
+                            {{ transaction.currency }}
+                        </td>
+
+                        <td>
+                            {{ transaction.transactionType }}
+                        </td>
+
+                        <td>
+                            <span class="status-badge" [class]="getStatusClass(transaction.paymentStatus)">
+                                {{ transaction.paymentStatus }}
+                            </span>
+                        </td>
+
+                        <td>
+                            {{ transaction.channel }}
+                        </td>
+
+                        <td>
+                            {{ transaction.occurredAt | date:'medium' }}
+                        </td>
+
+                    </tr>
+
+                    }
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination">
+
+            <span>
+                Page {{ currentPage() + 1 }} of {{ totalPages() }}
+            </span>
+
+            <div class="pagination-actions">
+
+                <button type="button" [disabled]="currentPage() === 0 || isLoading()" (click)="previousPage()">
+                    Previous
+                </button>
+
+                <button type="button" [disabled]="currentPage() + 1 >= totalPages() || isLoading()"
+                    (click)="nextPage()">
+                    Next
+                </button>
+
+            </div>
+
+        </div>
+
+        }
+
+    </section>
+
+    <!-- Transaction Details Slide-out Panel -->
+    @if (
+    isLoadingDetails() ||
+    selectedTransaction() ||
+    detailsError()
+    ) {
+
+    <div class="details-overlay" (click)="closeTransactionDetails()">
+
+        <aside class="details-panel" (click)="$event.stopPropagation()" role="dialog" aria-modal="true"
+            aria-label="Transaction details">
+
+            <!-- Panel Header -->
+            <div class="details-header">
+
+                <div>
+                    <p class="eyebrow">TRANSACTION DETAILS</p>
+                    <h2>Transaction information</h2>
+                </div>
+
+                <button type="button" class="close-button" aria-label="Close transaction details"
+                    (click)="closeTransactionDetails()">
+                    ✕
+                </button>
+
+            </div>
+
+            @if (isLoadingDetails()) {
+
+            <div class="message-state">
+                <div class="spinner"></div>
+                <p>Loading transaction details...</p>
+            </div>
+
+            } @else if (detailsError()) {
+
+            <div class="message-state error-state">
+                <p>{{ detailsError() }}</p>
+            </div>
+
+            } @else if (selectedTransaction(); as transaction) {
+
+            <div class="details-content">
+
+                <!-- Payment Status -->
+                <div class="detail-status">
+                    <span>Payment status</span>
+
+                    <strong>
+                        {{ transaction.paymentStatus }}
+                    </strong>
+                </div>
+
+                <!-- Transaction Information -->
+                <h3>Transaction information</h3>
+
+                <div class="detail-grid">
+
+                    <div>
+                        <label>Transaction ID</label>
+                        <p>{{ transaction.id }}</p>
+                    </div>
+
+                    <div>
+                        <label>Amount</label>
+                        <p>
+                            {{ transaction.amount | number:'1.2-2' }}
+                            {{ transaction.currency }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label>Customer reference</label>
+                        <p>{{ transaction.customerRef }}</p>
+                    </div>
+
+                    <div>
+                        <label>Merchant reference</label>
+                        <p>{{ transaction.merchantRef }}</p>
+                    </div>
+
+                    <div>
+                        <label>Transaction type</label>
+                        <p>{{ transaction.transactionType }}</p>
+                    </div>
+
+                    <div>
+                        <label>Channel</label>
+                        <p>{{ transaction.channel }}</p>
+                    </div>
+
+                    <div>
+                        <label>Device reference</label>
+                        <p>
+                            {{ transaction.deviceRef || 'Not provided' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label>Submitted by</label>
+                        <p>{{ transaction.submittedBy }}</p>
+                    </div>
+
+                    <div>
+                        <label>Occurred at</label>
+                        <p>
+                            {{ transaction.occurredAt | date:'medium' }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label>Created at</label>
+                        <p>
+                            {{ transaction.createdAt | date:'medium' }}
+                        </p>
+                    </div>
+
+                </div>
+
+                <!-- Description -->
+                <div class="description-section">
+
+                    <label>Description</label>
+
+                    <p>
+                        {{
+                        transaction.description ||
+                        'No description provided.'
+                        }}
+                    </p>
+
+                </div>
+
+            </div>
+
+            }
+
+        </aside>
+
+    </div>
+
+    }
+
+</div>
