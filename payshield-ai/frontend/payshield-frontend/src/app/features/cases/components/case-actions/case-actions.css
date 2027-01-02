@@ -1,0 +1,348 @@
+
+:host {
+  display: block;
+  margin-bottom: 24px;
+}
+
+.workflow-card {
+  background: #111c2e;
+  border: 1px solid #26364c;
+  border-radius: 14px;
+  padding: 24px;
+  color: #e2e8f0;
+}
+
+/* HEADER */
+.workflow-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.section-eyebrow {
+  color: #2dd4bf;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin: 0 0 7px;
+}
+
+.workflow-header h2 {
+  color: #f8fafc;
+  font-size: 19px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.section-description {
+  color: #94a3b8;
+  font-size: 13px;
+  margin: 7px 0 0;
+}
+
+.workflow-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+.workflow-status.open {
+  background: #164e63;
+  color: #a5f3fc;
+}
+
+.workflow-status.in-review {
+  background: #1e40af;
+  color: #bfdbfe;
+}
+
+.workflow-status.escalated {
+  background: #78350f;
+  color: #fde68a;
+}
+
+.workflow-status.resolved {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+.workflow-status.closed {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+/* ACTION BUTTONS */
+.workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.action-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 9px 15px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.action-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.15);
+}
+
+.action-btn.primary {
+  background: #0f766e;
+  color: #f0fdfa;
+  border-color: #0d9488;
+}
+
+.action-btn.secondary {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+.action-btn.warning {
+  background: #78350f;
+  color: #fef3c7;
+  border-color: #92400e;
+}
+
+.action-btn.success {
+  background: #14532d;
+  color: #dcfce7;
+  border-color: #166534;
+}
+
+.action-btn.danger {
+  background: #7f1d1d;
+  color: #fee2e2;
+  border-color: #991b1b;
+}
+
+/* ACTION FORM */
+.action-panel {
+  margin-top: 22px;
+  padding: 21px;
+  background: #0b1424;
+  border: 1px solid #2b3d54;
+  border-radius: 11px;
+  animation: panel-enter 0.2s ease;
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.action-panel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 20px;
+}
+
+.action-panel-header h3 {
+  color: #f1f5f9;
+  font-size: 15px;
+  font-weight: 650;
+  margin: 0;
+}
+
+.action-panel-header p {
+  color: #94a3b8;
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+.close-action {
+  width: 30px;
+  height: 30px;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  background: #1e293b;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.close-action:hover {
+  color: #f8fafc;
+  border-color: #64748b;
+}
+
+.close-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* FORM FIELDS */
+.form-field {
+  margin-bottom: 18px;
+}
+
+.form-field label {
+  display: block;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.form-field label span {
+  color: #fb7185;
+}
+
+.form-field textarea,
+.form-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #172438;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.form-field textarea {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.form-field textarea::placeholder {
+  color: #64748b;
+}
+
+.form-field textarea:focus,
+.form-field select:focus {
+  border-color: #14b8a6;
+  box-shadow: 0 0 0 2px rgb(20 184 166 / 10%);
+}
+
+.field-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 10px;
+}
+
+/* CONFIRMATION */
+.confirmation-box {
+  padding: 14px;
+  border-radius: 8px;
+  background: #172438;
+  border: 1px solid #334155;
+  color: #cbd5e1;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+/* FEEDBACK */
+.feedback {
+  padding: 12px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  margin-top: 16px;
+}
+
+.feedback.error {
+  color: #fecaca;
+  background: rgb(127 29 29 / 25%);
+  border: 1px solid rgb(248 113 113 / 30%);
+}
+
+.feedback.success {
+  color: #a7f3d0;
+  background: rgb(6 78 59 / 25%);
+  border: 1px solid rgb(52 211 153 / 25%);
+}
+
+.no-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px;
+  margin-top: 16px;
+  border: 1px solid #26364c;
+  border-radius: 8px;
+  color: #94a3b8;
+  background: #0f1a2b;
+  font-size: 12px;
+}
+
+.no-actions span {
+  color: #2dd4bf;
+}
+
+/* FOOTER */
+.action-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid #26364c;
+}
+
+/* RESPONSIVE */
+@media (max-width: 640px) {
+  .workflow-card {
+    padding: 17px;
+  }
+
+  .workflow-header {
+    flex-direction: column;
+  }
+
+  .workflow-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .action-btn {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .action-panel {
+    padding: 15px;
+  }
+
+  .field-footer {
+    flex-wrap: wrap;
+  }
+}

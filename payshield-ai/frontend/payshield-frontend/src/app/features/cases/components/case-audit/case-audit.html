@@ -1,0 +1,137 @@
+
+<section class="audit-section">
+
+  <div class="audit-header">
+    <div>
+      <h2>Case Activity</h2>
+      <p>Chronological history of investigation activities.</p>
+    </div>
+
+    <span class="audit-count">
+      {{ totalElements() }} Events
+    </span>
+  </div>
+
+  @if (isLoading()) {
+    <div class="audit-loading">Loading activity history...</div>
+  }
+  @else if (errorMessage()) {
+    <div class="error-message">{{ errorMessage() }}</div>
+  }
+  @else if (auditEvents().length > 0) {
+
+    <div class="audit-timeline">
+
+      @for (event of auditEvents(); track event.id) {
+        <article class="audit-event">
+
+          <div class="timeline-marker">
+            <span [class.system-marker]="event.actorType === 'SYSTEM'"></span>
+          </div>
+
+          <div class="audit-event-card">
+
+            <div class="audit-event-header">
+              <div class="audit-title-group">
+                <h3>{{ getActionTitle(event.action) }}</h3>
+
+                <span class="actor-badge"
+                  [class.system-badge]="event.actorType === 'SYSTEM'">
+                  {{ getActorLabel(event) }}
+                </span>
+              </div>
+
+              <time>{{ event.occurredAt | date:'medium' }}</time>
+            </div>
+
+            <p class="audit-description">
+              {{ getActionDescription(event.action) }}
+            </p>
+
+            @if (getStatusTransition(event); as transition) {
+              <div class="status-transition">
+                <span>{{ transition }}</span>
+              </div>
+            }
+
+            @if (getReason(event); as reason) {
+              <div class="audit-information">
+                <span class="information-label">Reason</span>
+                <p>{{ reason }}</p>
+              </div>
+            }
+
+            @if (getOutcome(event); as outcome) {
+              <div class="audit-information">
+                <span class="information-label">Resolution Outcome</span>
+                <span class="outcome-value">{{ outcome }}</span>
+              </div>
+            }
+
+            @if (event.action === 'CASE_CREATED') {
+              <div class="creation-details">
+
+                @if (getRiskScore(event); as score) {
+                  <div class="creation-stat">
+                    <span>Risk Score</span>
+                    <strong>{{ score }}/100</strong>
+                  </div>
+                }
+
+                @if (getRiskCategory(event); as category) {
+                  <div class="creation-stat">
+                    <span>Risk Category</span>
+                    <strong>{{ category }}</strong>
+                  </div>
+                }
+
+                @if (getTriggeredRules(event).length > 0) {
+                  <div class="triggered-rules">
+                    <span>Triggered Rules</span>
+                    <div class="rule-tags">
+                      @for (rule of getTriggeredRules(event); track rule) {
+                        <span>{{ rule.replaceAll('_', ' ') }}</span>
+                      }
+                    </div>
+                  </div>
+                }
+
+              </div>
+            }
+
+          </div>
+
+        </article>
+      }
+
+    </div>
+
+    <div class="audit-pagination">
+      <span>
+        Page {{ currentPage() + 1 }} of {{ totalPages() }}
+      </span>
+
+      <div>
+        <button type="button"
+          (click)="previousPage()"
+          [disabled]="currentPage() === 0">
+          Previous
+        </button>
+
+        <button type="button"
+          (click)="nextPage()"
+          [disabled]="currentPage() + 1 >= totalPages()">
+          Next
+        </button>
+      </div>
+    </div>
+
+  }
+  @else {
+    <div class="empty-audit">
+      <h3>No activity recorded</h3>
+      <p>Case investigation activities will appear here.</p>
+    </div>
+  }
+
+</section>

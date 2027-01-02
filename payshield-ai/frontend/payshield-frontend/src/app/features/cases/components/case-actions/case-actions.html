@@ -1,0 +1,262 @@
+
+<section class="workflow-card">
+
+  <!-- HEADER -->
+  <div class="workflow-header">
+    <div>
+      <p class="section-eyebrow">INVESTIGATION WORKFLOW</p>
+      <h2>Case Actions</h2>
+      <p class="section-description">
+        Manage the investigation and update the case status.
+      </p>
+    </div>
+
+    <span
+      class="workflow-status"
+      [ngClass]="getStatusClass(caseDetails.status)">
+      {{ formatStatus(caseDetails.status) }}
+    </span>
+  </div>
+
+  <!-- ACTION BUTTONS -->
+  <div class="workflow-actions">
+
+    @if (canClaim()) {
+      <button
+        type="button"
+        class="action-btn primary"
+        [disabled]="isActionLoading()"
+        (click)="openAction('claim')">
+        <span>＋</span> Claim Case
+      </button>
+    }
+
+    @if (canRelease()) {
+      <button
+        type="button"
+        class="action-btn secondary"
+        [disabled]="isActionLoading()"
+        (click)="openAction('release')">
+        Release Case
+      </button>
+    }
+
+    @if (canEscalate()) {
+      <button
+        type="button"
+        class="action-btn warning"
+        [disabled]="isActionLoading()"
+        (click)="openAction('escalate')">
+        ↑ Escalate
+      </button>
+    }
+
+    @if (canDeEscalate()) {
+      <button
+        type="button"
+        class="action-btn secondary"
+        [disabled]="isActionLoading()"
+        (click)="openAction('deEscalate')">
+        De-escalate
+      </button>
+    }
+
+    @if (canResolve()) {
+      <button
+        type="button"
+        class="action-btn success"
+        [disabled]="isActionLoading()"
+        (click)="openAction('resolve')">
+        ✓ Resolve Case
+      </button>
+    }
+
+    @if (canClose()) {
+      <button
+        type="button"
+        class="action-btn danger"
+        [disabled]="isActionLoading()"
+        (click)="openAction('close')">
+        Close Case
+      </button>
+    }
+
+    @if (canReopen()) {
+      <button
+        type="button"
+        class="action-btn secondary"
+        [disabled]="isActionLoading()"
+        (click)="openAction('reopen')">
+        Reopen Case
+      </button>
+    }
+
+  </div>
+
+  <!-- ACTION FORM -->
+  @if (activeAction()) {
+    <div class="action-panel">
+
+      <div class="action-panel-header">
+        <div>
+          <h3>
+            @switch (activeAction()) {
+              @case ('claim') { Confirm Case Claim }
+              @case ('release') { Release Case }
+              @case ('escalate') { Escalate Case }
+              @case ('deEscalate') { De-escalate Case }
+              @case ('resolve') { Resolve Case }
+              @case ('close') { Confirm Case Closure }
+              @case ('reopen') { Reopen Case }
+            }
+          </h3>
+
+          <p>
+            Confirm the action you want to perform.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="close-action"
+          [disabled]="isActionLoading()"
+          (click)="cancelAction()">
+          ✕
+        </button>
+      </div>
+
+      <!-- CLAIM / CLOSE CONFIRMATION -->
+      @if (activeAction() === 'claim' || activeAction() === 'close') {
+        <div class="confirmation-box">
+          @if (activeAction() === 'claim') {
+            You are about to claim this case. It will be assigned to you
+            and moved into investigation.
+          } @else {
+            You are about to close this resolved case. Further investigation
+            will require reopening it.
+          }
+        </div>
+      }
+
+      <!-- REASON -->
+      @if (
+        ['release', 'escalate', 'deEscalate', 'reopen'].includes(activeAction()!)
+      ) {
+        <div class="form-field">
+          <label for="action-reason">Reason <span>*</span></label>
+
+          <textarea
+            id="action-reason"
+            rows="4"
+            maxlength="500"
+            placeholder="Explain why this action is required..."
+            [value]="actionReason()"
+            (input)="onReasonChange($any($event.target).value)">
+          </textarea>
+
+          <div class="field-footer">
+            <span>Provide a clear investigation reason.</span>
+            <span>{{ actionReason().length }}/500</span>
+          </div>
+        </div>
+      }
+
+      <!-- RESOLUTION -->
+      @if (activeAction() === 'resolve') {
+        <div class="form-field">
+          <label for="resolution-outcome">
+            Investigation Outcome <span>*</span>
+          </label>
+
+          <select
+            id="resolution-outcome"
+            [ngModel]="selectedOutcome()"
+            (ngModelChange)="selectedOutcome.set($event)">
+
+            @for (outcome of outcomes; track outcome) {
+              <option [value]="outcome">
+                {{ formatStatus(outcome) }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="resolution-rationale">
+            Investigation Rationale <span>*</span>
+          </label>
+
+          <textarea
+            id="resolution-rationale"
+            rows="5"
+            maxlength="500"
+            placeholder="Describe your investigation findings and supporting evidence..."
+            [value]="resolutionRationale()"
+            (input)="onRationaleChange($any($event.target).value)">
+          </textarea>
+
+          <div class="field-footer">
+            <span>Explain the basis for your decision.</span>
+            <span>{{ resolutionRationale().length }}/500</span>
+          </div>
+        </div>
+      }
+
+      <!-- ERROR -->
+      @if (actionError()) {
+        <div class="feedback error">
+          {{ actionError() }}
+        </div>
+      }
+
+      <!-- FORM BUTTONS -->
+      <div class="action-footer">
+        <button
+          type="button"
+          class="action-btn secondary"
+          [disabled]="isActionLoading()"
+          (click)="cancelAction()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          class="action-btn primary"
+          [disabled]="isActionLoading()"
+          (click)="submitAction()">
+
+          @if (isActionLoading()) {
+            Processing...
+          } @else {
+            Confirm Action
+          }
+        </button>
+      </div>
+
+    </div>
+  }
+
+  <!-- SUCCESS -->
+  @if (actionSuccess()) {
+    <div class="feedback success">
+      {{ actionSuccess() }}
+    </div>
+  }
+
+  <!-- NO ACTIONS -->
+  @if (
+    !canClaim() &&
+    !canRelease() &&
+    !canEscalate() &&
+    !canDeEscalate() &&
+    !canResolve() &&
+    !canClose() &&
+    !canReopen()
+  ) {
+    <div class="no-actions">
+      <span>ⓘ</span>
+      No workflow actions are currently available for your role or this case status.
+    </div>
+  }
+
+</section>

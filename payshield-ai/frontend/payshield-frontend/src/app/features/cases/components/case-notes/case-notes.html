@@ -1,0 +1,121 @@
+
+<section class="notes-section">
+
+  <div class="notes-header">
+    <div>
+      <h2>Investigation Notes</h2>
+      <p>Internal notes recorded during case investigation.</p>
+    </div>
+
+    <span class="notes-count">{{ totalElements() }} Notes</span>
+  </div>
+
+  @if (canAddNote) {
+    <div class="add-note-card">
+      <label for="noteText">Add Investigation Note</label>
+
+      <textarea
+        id="noteText"
+        rows="4"
+        maxlength="2000"
+        [ngModel]="noteText()"
+        (ngModelChange)="onNoteChange($event)"
+        placeholder="Enter your investigation findings..."
+        [disabled]="isSubmitting()">
+      </textarea>
+
+      <div class="note-form-footer">
+        <span>{{ noteText().length }} / 2000 characters</span>
+
+        <button
+          type="button"
+          (click)="addNote()"
+          [disabled]="isSubmitting() || !noteText().trim()">
+
+          {{ isSubmitting() ? 'Adding...' : 'Add Note' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="success-message">
+      {{ successMessage() }}
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-message">
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="notes-loading">
+      Loading investigation notes...
+    </div>
+  } @else {
+
+    @if (notes().length > 0) {
+
+      <div class="notes-list">
+
+        @for (note of notes(); track note.id) {
+          <article class="note-card">
+
+            <div class="note-card-header">
+              <div class="note-author">
+                <span class="author-avatar">
+                  {{ note.authorId.substring(0, 1).toUpperCase() }}
+                </span>
+
+                <div>
+                  <strong>{{ note.authorId }}</strong>
+                  <span>Investigation Analyst</span>
+                </div>
+              </div>
+
+              <time>{{ note.createdAt | date:'medium' }}</time>
+            </div>
+
+            <p class="note-body">{{ note.body }}</p>
+
+          </article>
+        }
+
+      </div>
+
+      <div class="notes-pagination">
+
+        <span>
+          Page {{ currentPage() + 1 }} of {{ totalPages() }}
+        </span>
+
+        <div>
+          <button
+            type="button"
+            (click)="previousPage()"
+            [disabled]="currentPage() === 0">
+            Previous
+          </button>
+
+          <button
+            type="button"
+            (click)="nextPage()"
+            [disabled]="currentPage() + 1 >= totalPages()">
+            Next
+          </button>
+        </div>
+
+      </div>
+
+    } @else {
+      <div class="empty-notes">
+        <h3>No investigation notes yet</h3>
+        <p>Notes added during the investigation will appear here.</p>
+      </div>
+    }
+
+  }
+
+</section>
