@@ -36,49 +36,37 @@
 
         <div class="stat-card">
           <div class="stat-label">Open Cases</div>
-          <div class="stat-value">
-            {{ getStatusCount('OPEN') }}
-          </div>
+          <div class="stat-value">{{ getStatusCount('OPEN') }}</div>
           <div class="stat-description">Awaiting investigation</div>
         </div>
 
         <div class="stat-card">
           <div class="stat-label">In Review</div>
-          <div class="stat-value">
-            {{ getStatusCount('IN_REVIEW') }}
-          </div>
+          <div class="stat-value">{{ getStatusCount('IN_REVIEW') }}</div>
           <div class="stat-description">Currently being investigated</div>
         </div>
 
         <div class="stat-card">
           <div class="stat-label">Escalated</div>
-          <div class="stat-value">
-            {{ getStatusCount('ESCALATED') }}
-          </div>
+          <div class="stat-value">{{ getStatusCount('ESCALATED') }}</div>
           <div class="stat-description">Require further attention</div>
         </div>
 
         <div class="stat-card">
           <div class="stat-label">Resolved</div>
-          <div class="stat-value">
-            {{ getStatusCount('RESOLVED') }}
-          </div>
+          <div class="stat-value">{{ getStatusCount('RESOLVED') }}</div>
           <div class="stat-description">Investigation completed</div>
         </div>
 
         <div class="stat-card">
           <div class="stat-label">Unassigned Open</div>
-          <div class="stat-value">
-            {{ dashboard()?.unassignedOpenCases ?? 0 }}
-          </div>
+          <div class="stat-value">{{ dashboard()?.unassignedOpenCases ?? 0 }}</div>
           <div class="stat-description">Waiting for an analyst</div>
         </div>
 
         <div class="stat-card">
           <div class="stat-label">My Active Cases</div>
-          <div class="stat-value">
-            {{ dashboard()?.myActiveCases ?? 0 }}
-          </div>
+          <div class="stat-value">{{ dashboard()?.myActiveCases ?? 0 }}</div>
           <div class="stat-description">Assigned to current analyst</div>
         </div>
 
@@ -289,9 +277,7 @@
           <thead>
             <tr>
               <th>Case ID</th>
-
-             <th>Customer</th>
-
+              <th>Customer</th>
               <th>Transaction ID</th>
 
               <th>
@@ -305,9 +291,7 @@
               </th>
 
               <th>Risk Category</th>
-
               <th>Status</th>
-
               <th>Assigned Analyst</th>
 
               <th>
@@ -349,21 +333,28 @@
                 </td>
 
                 <td>
-                  <span class="risk-badge" [ngClass]="getRiskClass(item.riskCategory)">
+                  <span
+                    class="risk-badge"
+                    [ngClass]="getRiskClass(item.riskCategory)"
+                  >
                     {{ item.riskCategory }}
                   </span>
                 </td>
 
                 <td>
-                  <span class="status-badge" [ngClass]="getStatusClass(item.status)">
+                  <span
+                    class="status-badge"
+                    [ngClass]="getStatusClass(item.status)"
+                  >
                     {{ item.status.replace('_', ' ') }}
                   </span>
                 </td>
 
+                <!-- Assigned Analyst Display Name -->
                 <td>
-                  @if (item.assignedTo) {
+                  @if (item.assignedAnalyst; as analyst) {
                     <span class="assigned-user">
-                      {{ item.assignedTo.slice(0, 8) }}...
+                      {{ analyst.displayName }}
                     </span>
                   } @else {
                     <span class="unassigned-label">Unassigned</span>

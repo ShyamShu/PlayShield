@@ -1,3 +1,4 @@
+
 <div class="case-detail-page">
 
   <button type="button" class="back-button" (click)="goBack()">
@@ -22,7 +23,10 @@
         <p class="case-id">Case ID: {{ item.id }}</p>
       </div>
 
-      <span class="status-badge" [ngClass]="'status-' + item.status.toLowerCase()">
+      <span
+        class="status-badge"
+        [ngClass]="'status-' + item.status.toLowerCase()"
+      >
         {{ item.status.replace('_', ' ') }}
       </span>
     </section>
@@ -32,14 +36,18 @@
       <h2>Case Overview</h2>
 
       <div class="detail-grid">
+
         <div class="detail-item">
           <span>Customer Reference</span>
           <strong>{{ item.alert.customerRef }}</strong>
         </div>
 
+        <!-- Assigned Analyst Display Name -->
         <div class="detail-item">
           <span>Assigned Analyst</span>
-          <strong>{{ item.assignedTo || 'Unassigned' }}</strong>
+          <strong>
+            {{ item.assignedAnalyst?.displayName || 'Unassigned' }}
+          </strong>
         </div>
 
         <div class="detail-item">
@@ -59,13 +67,18 @@
 
         <div class="detail-item">
           <span>Resolved At</span>
-          <strong>{{ item.resolvedAt ? (item.resolvedAt | date:'medium') : '—' }}</strong>
+          <strong>
+            {{ item.resolvedAt ? (item.resolvedAt | date:'medium') : '—' }}
+          </strong>
         </div>
 
         <div class="detail-item">
           <span>Closed At</span>
-          <strong>{{ item.closedAt ? (item.closedAt | date:'medium') : '—' }}</strong>
+          <strong>
+            {{ item.closedAt ? (item.closedAt | date:'medium') : '—' }}
+          </strong>
         </div>
+
       </div>
     </section>
 
@@ -80,6 +93,7 @@
       <h2>Risk Assessment</h2>
 
       <div class="risk-summary">
+
         <div class="risk-score">
           <span>Risk Score</span>
           <strong>{{ item.alert.riskScore }}</strong>
@@ -87,9 +101,13 @@
         </div>
 
         <div class="risk-information">
+
           <div class="detail-item">
             <span>Risk Category</span>
-            <strong class="risk-category" [ngClass]="'risk-' + item.alert.riskCategory.toLowerCase()">
+            <strong
+              class="risk-category"
+              [ngClass]="'risk-' + item.alert.riskCategory.toLowerCase()"
+            >
               {{ item.alert.riskCategory }}
             </strong>
           </div>
@@ -103,6 +121,7 @@
             <span>Evaluated At</span>
             <strong>{{ item.alert.evaluatedAt | date:'medium' }}</strong>
           </div>
+
         </div>
       </div>
     </section>
@@ -112,6 +131,7 @@
       <h2>Transaction Snapshot</h2>
 
       <div class="detail-grid">
+
         <div class="detail-item">
           <span>Transaction ID</span>
           <strong>{{ item.alert.transactionId }}</strong>
@@ -152,13 +172,17 @@
 
         <div class="detail-item">
           <span>Transaction Time</span>
-          <strong>{{ item.alert.transactionSnapshot.occurredAt | date:'medium' }}</strong>
+          <strong>
+            {{ item.alert.transactionSnapshot.occurredAt | date:'medium' }}
+          </strong>
         </div>
+
       </div>
     </section>
 
     <!-- Triggered Rules -->
     <section class="detail-card">
+
       <div class="section-heading">
         <h2>Triggered Rules</h2>
         <span class="count-badge">
@@ -167,20 +191,27 @@
       </div>
 
       @if (item.alert.triggeredRules.length > 0) {
+
         @for (rule of item.alert.triggeredRules; track $index) {
+
           <div class="rule-card">
+
             <div class="rule-header">
               <div>
                 <h3>{{ rule.ruleCode }}</h3>
                 <span>Rule points: {{ rule.points }}</span>
               </div>
 
-              <span class="severity-badge" [ngClass]="'severity-' + rule.severity.toLowerCase()">
+              <span
+                class="severity-badge"
+                [ngClass]="'severity-' + rule.severity.toLowerCase()"
+              >
                 {{ rule.severity }}
               </span>
             </div>
 
             <div class="detail-grid">
+
               <div class="detail-item">
                 <span>Comparison</span>
                 <strong>{{ rule.evidence.comparison }}</strong>
@@ -222,12 +253,18 @@
                   {{ rule.evidence.currentTransactionIncluded ? 'Yes' : 'No' }}
                 </strong>
               </div>
+
             </div>
           </div>
+
         }
+
       } @else {
-        <p class="empty-state">No rules were triggered for this alert.</p>
+        <p class="empty-state">
+          No rules were triggered for this alert.
+        </p>
       }
+
     </section>
 
     <!-- Alert Metadata -->
@@ -235,6 +272,7 @@
       <h2>Alert Metadata</h2>
 
       <div class="detail-grid">
+
         <div class="detail-item">
           <span>Alert ID</span>
           <strong>{{ item.alert.id }}</strong>
@@ -259,6 +297,7 @@
           <span>Alert Created At</span>
           <strong>{{ item.alert.createdAt | date:'medium' }}</strong>
         </div>
+
       </div>
     </section>
 
@@ -267,14 +306,17 @@
       <h2>Evaluation Limitations</h2>
 
       @if (item.alert.limitations.length > 0) {
+
         @for (limitation of item.alert.limitations; track $index) {
           <pre class="limitation-item">{{ limitation | json }}</pre>
         }
+
       } @else {
         <p class="empty-state">
           No evaluation limitations reported.
         </p>
       }
+
     </section>
 
     <!-- Investigation Notes -->

@@ -1,3 +1,4 @@
+
 package com.payshield.investigation.DTO.Response;
 
 import java.time.Instant;
@@ -15,6 +16,8 @@ public record CaseDetailResponse(
         CaseOutcome outcome,
 
         UUID assignedTo,
+
+        AssignedAnalystResponse assignedAnalyst,
 
         Long version,
 

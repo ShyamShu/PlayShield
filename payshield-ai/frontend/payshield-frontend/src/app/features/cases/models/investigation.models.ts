@@ -77,6 +77,7 @@ export interface CaseResponse {
   riskCategory: RiskCategory;
   status: CaseStatus;
   assignedTo: string | null;
+  assignedAnalyst: AssignedAnalystResponse | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -94,6 +95,7 @@ export interface CaseWorkflowResponse {
   status: CaseStatus;
   outcome: InvestigationOutcome | null;
   assignedTo: string | null;
+  assignedAnalyst: AssignedAnalystResponse | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -105,6 +107,7 @@ export interface CaseDetailResponse {
   status: CaseStatus;
   outcome: InvestigationOutcome | null;
   assignedTo: string | null;
+  assignedAnalyst: AssignedAnalystResponse | null;
   version: number;
   createdAt: string;
   updatedAt: string;
@@ -235,4 +238,9 @@ export interface AlertEvidenceResponse {
   evaluatedAt: string;
   correlationId: string;
   createdAt: string;
+}
+
+export interface AssignedAnalystResponse {
+  id: string;
+  displayName: string;
 }

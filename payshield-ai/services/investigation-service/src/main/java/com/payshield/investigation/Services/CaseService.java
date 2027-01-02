@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.payshield.investigation.Config.InvestigationProperties;
 import com.payshield.investigation.DTO.Response.AlertEvidenceResponse;
 import com.payshield.investigation.DTO.Response.AnalystNoteResponse;
+import com.payshield.investigation.DTO.Response.AssignedAnalystResponse;
 import com.payshield.investigation.DTO.Response.AuditEventResponse;
 import com.payshield.investigation.DTO.Response.CaseDetailResponse;
 import com.payshield.investigation.DTO.Response.CaseResponse;
@@ -207,7 +208,6 @@ public class CaseService {
 
         CurrentUser currentUser = CurrentUser.from(authentication);
 
-        // Cases grouped by status
         List<StatusCountResponse> statusCounts =
                 caseRepository.countCasesByStatus()
                         .stream()
@@ -217,7 +217,6 @@ public class CaseService {
                         ))
                         .toList();
 
-        // Active cases grouped by risk category
         List<CategoryCountResponse> categoryCounts =
                 caseRepository.countActiveCasesByCategory(
                                 ACTIVE_CASE_STATUSES
@@ -229,13 +228,11 @@ public class CaseService {
                         ))
                         .toList();
 
-        // Unassigned OPEN cases
         long unassignedOpenCases =
                 caseRepository.countByStatusAndAssignedToIsNull(
                         CaseStatus.OPEN
                 );
 
-        // Active cases assigned to logged-in user
         long myActiveCases =
                 caseRepository.countByAssignedToAndStatusIn(
                         currentUser.id(),
@@ -247,6 +244,24 @@ public class CaseService {
                 categoryCounts,
                 unassignedOpenCases,
                 myActiveCases
+        );
+    }
+
+    // =========================================================
+    // ASSIGNED ANALYST MAPPING
+    // =========================================================
+
+    private AssignedAnalystResponse toAssignedAnalystResponse(
+            InvestigationCase investigationCase
+    ) {
+
+        if (investigationCase.getAssignedTo() == null) {
+            return null;
+        }
+
+        return new AssignedAnalystResponse(
+                investigationCase.getAssignedTo(),
+                investigationCase.getAssignedToName()
         );
     }
 
@@ -463,6 +478,7 @@ public class CaseService {
                 alert.getRiskCategory(),
                 investigationCase.getStatus(),
                 investigationCase.getAssignedTo(),
+                toAssignedAnalystResponse(investigationCase),
                 investigationCase.getVersion(),
                 investigationCase.getCreatedAt(),
                 investigationCase.getUpdatedAt(),
@@ -500,6 +516,7 @@ public class CaseService {
                 investigationCase.getStatus(),
                 investigationCase.getOutcome(),
                 investigationCase.getAssignedTo(),
+                toAssignedAnalystResponse(investigationCase),
                 investigationCase.getVersion(),
                 investigationCase.getCreatedAt(),
                 investigationCase.getUpdatedAt(),
