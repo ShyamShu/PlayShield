@@ -1,0 +1,439 @@
+
+<div class="cases-page">
+
+  <!-- Page Header -->
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">INVESTIGATION MANAGEMENT</p>
+      <h1>Cases</h1>
+      <p class="subtitle">
+        Monitor, investigate and manage suspicious payment activities.
+      </p>
+    </div>
+
+    <div class="record-count">
+      {{ totalElements() }} cases
+    </div>
+  </section>
+
+  <!-- Dashboard Statistics -->
+  <section class="dashboard-section">
+
+    @if (isDashboardLoading()) {
+      <div class="dashboard-loading">
+        Loading investigation statistics...
+      </div>
+    } @else {
+
+      @if (dashboardError()) {
+        <div class="error-banner">
+          {{ dashboardError() }}
+          <button type="button" (click)="loadDashboard()">Retry</button>
+        </div>
+      }
+
+      <div class="stats-grid">
+
+        <div class="stat-card">
+          <div class="stat-label">Open Cases</div>
+          <div class="stat-value">
+            {{ getStatusCount('OPEN') }}
+          </div>
+          <div class="stat-description">Awaiting investigation</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">In Review</div>
+          <div class="stat-value">
+            {{ getStatusCount('IN_REVIEW') }}
+          </div>
+          <div class="stat-description">Currently being investigated</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">Escalated</div>
+          <div class="stat-value">
+            {{ getStatusCount('ESCALATED') }}
+          </div>
+          <div class="stat-description">Require further attention</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">Resolved</div>
+          <div class="stat-value">
+            {{ getStatusCount('RESOLVED') }}
+          </div>
+          <div class="stat-description">Investigation completed</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">Unassigned Open</div>
+          <div class="stat-value">
+            {{ dashboard()?.unassignedOpenCases ?? 0 }}
+          </div>
+          <div class="stat-description">Waiting for an analyst</div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-label">My Active Cases</div>
+          <div class="stat-value">
+            {{ dashboard()?.myActiveCases ?? 0 }}
+          </div>
+          <div class="stat-description">Assigned to current analyst</div>
+        </div>
+
+      </div>
+    }
+  </section>
+
+  <!-- Risk Distribution -->
+  <section class="risk-overview">
+    <div class="section-heading">
+      <div>
+        <h2>Risk Distribution</h2>
+        <p>Cases grouped by risk category</p>
+      </div>
+    </div>
+
+    <div class="risk-summary">
+
+      <div class="risk-summary-item">
+        <span class="risk-dot risk-low"></span>
+        <span>Low</span>
+        <strong>{{ getCategoryCount('LOW') }}</strong>
+      </div>
+
+      <div class="risk-summary-item">
+        <span class="risk-dot risk-medium"></span>
+        <span>Medium</span>
+        <strong>{{ getCategoryCount('MEDIUM') }}</strong>
+      </div>
+
+      <div class="risk-summary-item">
+        <span class="risk-dot risk-high"></span>
+        <span>High</span>
+        <strong>{{ getCategoryCount('HIGH') }}</strong>
+      </div>
+
+      <div class="risk-summary-item">
+        <span class="risk-dot risk-critical"></span>
+        <span>Critical</span>
+        <strong>{{ getCategoryCount('CRITICAL') }}</strong>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Filters -->
+  <section class="filters-section">
+
+    <div class="section-heading">
+      <div>
+        <h2>Case Management</h2>
+        <p>Search and filter investigation cases</p>
+      </div>
+    </div>
+
+    <div class="filters-grid">
+
+      <div class="filter-field">
+        <label for="customerRef">Customer Reference</label>
+        <input
+          id="customerRef"
+          type="text"
+          placeholder="Enter customer reference"
+          [value]="customerRef()"
+          (input)="customerRef.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="caseStatus">Case Status</label>
+        <select
+          id="caseStatus"
+          [value]="status()"
+          (change)="status.set($any($event.target).value)"
+        >
+          <option value="">All statuses</option>
+          @for (item of caseStatuses; track item) {
+            <option [value]="item">{{ item.replace('_', ' ') }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="riskCategory">Risk Category</label>
+        <select
+          id="riskCategory"
+          [value]="category()"
+          (change)="category.set($any($event.target).value)"
+        >
+          <option value="">All categories</option>
+          @for (item of riskCategories; track item) {
+            <option [value]="item">{{ item }}</option>
+          }
+        </select>
+      </div>
+
+      @if (isAdmin()) {
+        <div class="filter-field">
+          <label for="assignedTo">Assigned Analyst ID</label>
+          <input
+            id="assignedTo"
+            type="text"
+            placeholder="Enter analyst UUID"
+            [value]="assignedTo()"
+            (input)="assignedTo.set($any($event.target).value)"
+          />
+        </div>
+      }
+
+      <div class="filter-field">
+        <label for="fromDate">Created From</label>
+        <input
+          id="fromDate"
+          type="date"
+          [value]="fromDate()"
+          (change)="fromDate.set($any($event.target).value)"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="toDate">Created To</label>
+        <input
+          id="toDate"
+          type="date"
+          [value]="toDate()"
+          (change)="toDate.set($any($event.target).value)"
+        />
+      </div>
+
+    </div>
+
+    <div class="filter-options">
+
+      @if (isAnalyst()) {
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            [checked]="mine()"
+            (change)="mine.set($any($event.target).checked)"
+          />
+          My cases
+        </label>
+      }
+
+      @if (isAdmin() || isAnalyst()) {
+        <label class="checkbox-label">
+          <input
+            type="checkbox"
+            [checked]="unassigned()"
+            (change)="unassigned.set($any($event.target).checked)"
+          />
+          Unassigned cases
+        </label>
+      }
+
+    </div>
+
+    <div class="filter-actions">
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="applyFilters()"
+      >
+        Apply Filters
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="clearFilters()"
+      >
+        Clear Filters
+      </button>
+    </div>
+
+  </section>
+
+  <!-- Cases Table -->
+  <section class="table-section">
+
+    @if (errorMessage()) {
+      <div class="error-banner">
+        {{ errorMessage() }}
+        <button type="button" (click)="loadCases()">Retry</button>
+      </div>
+    }
+
+    @if (isLoading()) {
+
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>Loading investigation cases...</p>
+      </div>
+
+    } @else if (cases().length === 0) {
+
+      <div class="empty-state">
+        <h3>No cases found</h3>
+        <p>There are no cases matching your current filters.</p>
+      </div>
+
+    } @else {
+
+      <div class="table-wrapper">
+
+        <table class="cases-table">
+
+          <thead>
+            <tr>
+              <th>Case ID</th>
+
+             <th>Customer</th>
+
+              <th>Transaction ID</th>
+
+              <th>
+                <button
+                  type="button"
+                  class="sort-button"
+                  (click)="changeSorting('alert.riskScore')"
+                >
+                  Risk Score
+                </button>
+              </th>
+
+              <th>Risk Category</th>
+
+              <th>Status</th>
+
+              <th>Assigned Analyst</th>
+
+              <th>
+                <button
+                  type="button"
+                  class="sort-button"
+                  (click)="changeSorting('createdAt')"
+                >
+                  Created At
+                </button>
+              </th>
+
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+
+            @for (item of cases(); track item.id) {
+
+              <tr>
+
+                <td>
+                  <span class="case-id">
+                    {{ item.id.slice(0, 8) }}...
+                  </span>
+                </td>
+
+                <td>{{ item.customerRef }}</td>
+
+                <td>
+                  <span class="transaction-id">
+                    {{ item.transactionId.slice(0, 8) }}...
+                  </span>
+                </td>
+
+                <td>
+                  <strong>{{ item.riskScore | number:'1.0-2' }}</strong>
+                </td>
+
+                <td>
+                  <span class="risk-badge" [ngClass]="getRiskClass(item.riskCategory)">
+                    {{ item.riskCategory }}
+                  </span>
+                </td>
+
+                <td>
+                  <span class="status-badge" [ngClass]="getStatusClass(item.status)">
+                    {{ item.status.replace('_', ' ') }}
+                  </span>
+                </td>
+
+                <td>
+                  @if (item.assignedTo) {
+                    <span class="assigned-user">
+                      {{ item.assignedTo.slice(0, 8) }}...
+                    </span>
+                  } @else {
+                    <span class="unassigned-label">Unassigned</span>
+                  }
+                </td>
+
+                <td>
+                  {{ item.createdAt | date:'dd MMM yyyy, HH:mm' }}
+                </td>
+
+                <td>
+                  <button
+                    type="button"
+                    class="btn-view"
+                    (click)="openCaseDetails(item.id)"
+                  >
+                    View
+                  </button>
+                </td>
+
+              </tr>
+
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination">
+
+        <span class="pagination-info">
+          Showing {{ currentPage() * pageSize() + 1 }}
+          -
+          {{ currentPage() * pageSize() + cases().length }}
+          of {{ totalElements() }} cases
+        </span>
+
+        <div class="pagination-controls">
+
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="currentPage() === 0"
+            (click)="previousPage()"
+          >
+            Previous
+          </button>
+
+          <span class="page-number">
+            Page {{ currentPage() + 1 }} of {{ totalPages() }}
+          </span>
+
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="currentPage() + 1 >= totalPages()"
+            (click)="nextPage()"
+          >
+            Next
+          </button>
+
+        </div>
+
+      </div>
+
+    }
+
+  </section>
+
+</div>

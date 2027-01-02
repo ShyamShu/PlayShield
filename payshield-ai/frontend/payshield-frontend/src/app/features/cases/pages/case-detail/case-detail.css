@@ -1,0 +1,158 @@
+
+:host {
+  display: block;
+  width: 100%;
+  color: #e2e8f0;
+}
+
+.case-detail-page {
+  min-height: calc(100vh - 80px);
+  padding: 30px 32px 45px;
+  background: #080f20;
+  box-sizing: border-box;
+}
+
+/* Back button */
+
+.case-detail-page > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin-bottom: 25px;
+  background: #17243a;
+  border: 1px solid #334155;
+  border-radius: 7px;
+  color: #5eead4;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.case-detail-page > button:hover {
+  background: #0d9488;
+  color: white;
+  border-color: #0d9488;
+}
+
+/* Page heading */
+
+.case-detail-page h1 {
+  color: #f8fafc;
+  font-size: 27px;
+  font-weight: 700;
+  margin: 0 0 25px;
+}
+
+.case-detail-page h2 {
+  color: #f1f5f9;
+  font-size: 18px;
+  font-weight: 650;
+  margin: 28px 0 18px;
+}
+
+/* Details cards */
+
+.case-detail-page > p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 15px 18px;
+  margin: 0;
+  background: #111c30;
+  border: 1px solid #26354b;
+  border-bottom: none;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.case-detail-page > p:nth-of-type(1) {
+  border-radius: 10px 10px 0 0;
+}
+
+.case-detail-page > p:nth-of-type(5) {
+  border-bottom: 1px solid #26354b;
+  border-radius: 0 0 10px 10px;
+}
+
+.case-detail-page > p strong {
+  color: #94a3b8;
+  min-width: 145px;
+  font-weight: 600;
+}
+
+/* Alert evidence */
+
+.case-detail-page h2 ~ p {
+  background: #111c30;
+  border: 1px solid #26354b;
+  border-bottom: none;
+}
+
+.case-detail-page h2 ~ p:last-child {
+  border-bottom: 1px solid #26354b;
+  border-radius: 0 0 10px 10px;
+}
+
+.case-detail-page h2 ~ p strong {
+  color: #94a3b8;
+}
+
+/* Loading */
+
+.case-detail-page > p:only-of-type {
+  border-radius: 9px;
+}
+
+.error {
+  padding: 16px 18px;
+  background: rgba(127, 29, 29, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 8px;
+  color: #fca5a5;
+  font-size: 13px;
+}
+
+/* Responsive */
+
+@media (max-width: 650px) {
+  .case-detail-page {
+    padding: 20px 14px;
+  }
+
+  .case-detail-page h1 {
+    font-size: 23px;
+  }
+
+  .case-detail-page > p {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .case-detail-page > p strong {
+    min-width: auto;
+  }
+}
+
+
+/* Date input calendar icon */
+
+.filter-field input[type="date"] {
+  color-scheme: dark;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.filter-field input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.85;
+  cursor: pointer;
+}
+
+.filter-field input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+

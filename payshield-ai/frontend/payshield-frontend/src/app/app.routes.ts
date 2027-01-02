@@ -12,6 +12,8 @@ import {
   guestGuard,
 } from './core/guards/auth.guard';
 import { TransactionsComponent } from './features/transactions/transactions';
+import { CasesListComponent } from './features/cases/pages/cases-list/cases-list';
+import { CaseDetailComponent } from './features/cases/pages/case-detail/case-detail';
 
 export const routes: Routes = [
 
@@ -39,6 +41,14 @@ export const routes: Routes = [
       {
         path: 'transactions',
         component: TransactionsComponent,
+      },
+      {
+        path: 'cases',
+        component: CasesListComponent,
+      },
+      {
+        path: 'cases/:caseId',
+        component: CaseDetailComponent,
       },
     ],
   },
