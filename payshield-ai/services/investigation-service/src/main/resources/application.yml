@@ -120,3 +120,8 @@ logging:
     com.payshield: INFO
   pattern:
     level: "%5p [${spring.application.name:},%X{correlationId:-}]"
+    
+identity:
+  service:
+    base-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+    internal-api-key: ${INTERNAL_SERVICE_API_KEY}

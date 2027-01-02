@@ -1,8 +1,8 @@
-
 package com.payshield.identity.Services;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +13,7 @@ import com.payshield.identity.Entity.User;
 import com.payshield.identity.Enum.RoleName;
 import com.payshield.identity.Repository.RoleRepository;
 import com.payshield.identity.Repository.UserRepository;
+import com.payshield.identity.dto.response.UserSummaryResponse;
 
 @Service
 public class UserService {
@@ -41,8 +42,8 @@ public class UserService {
     @Transactional(readOnly = true)
     public User getUserById(UUID userId) {
         return userRepository.findById(userId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("User not found"));
+                .orElseThrow(()
+                        -> new IllegalArgumentException("User not found"));
     }
 
     // Get a user by email
@@ -51,8 +52,8 @@ public class UserService {
         String normalizedEmail = normalizeEmail(email);
 
         return userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("User not found"));
+                .orElseThrow(()
+                        -> new IllegalArgumentException("User not found"));
     }
 
     // Update a user's profile
@@ -111,13 +112,13 @@ public class UserService {
         User user = getUserById(userId);
 
         Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
+                .orElseThrow(()
+                        -> new IllegalArgumentException(
                                 "Role not found: " + roleName));
 
         boolean alreadyHasRole = user.getRoles().stream()
-                .anyMatch(existing ->
-                        existing.getName() == roleName);
+                .anyMatch(existing
+                        -> existing.getName() == roleName);
 
         if (!alreadyHasRole) {
             user.addRole(role);
@@ -133,11 +134,11 @@ public class UserService {
         User user = getUserById(userId);
 
         Role role = user.getRoles().stream()
-                .filter(existing ->
-                        existing.getName() == roleName)
+                .filter(existing
+                        -> existing.getName() == roleName)
                 .findFirst()
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
+                .orElseThrow(()
+                        -> new IllegalArgumentException(
                                 "User does not have role: " + roleName));
 
         if (user.getRoles().size() <= 1) {
@@ -169,4 +170,15 @@ public class UserService {
 
         return email.trim().toLowerCase(Locale.ROOT);
     }
+
+    @Transactional(readOnly = true)
+    public Optional<UserSummaryResponse> getUserSummary(UUID userId) {
+
+        return userRepository.findById(userId)
+                .map(user -> new UserSummaryResponse(
+                        user.getId(),
+                        user.getDisplayName()
+                ));
+    }
+
 }

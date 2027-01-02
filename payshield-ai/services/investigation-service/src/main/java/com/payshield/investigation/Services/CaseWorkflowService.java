@@ -23,7 +23,9 @@ import com.payshield.investigation.DTO.Request.CloseCaseRequest;
 import com.payshield.investigation.DTO.Request.InvestigationUpdatedEvent;
 import com.payshield.investigation.DTO.Request.InvestigationUpdatedPayload;
 import com.payshield.investigation.DTO.Request.ResolveCaseRequest;
+import com.payshield.investigation.DTO.Response.AssignedAnalystResponse;
 import com.payshield.investigation.DTO.Response.CaseWorkflowResponse;
+import com.payshield.investigation.DTO.Response.IdentityUserSummaryResponse;
 import com.payshield.investigation.Entity.AnalystNote;
 import com.payshield.investigation.Entity.AuditEvent;
 import com.payshield.investigation.Entity.CaseStateMachine;
@@ -50,6 +52,7 @@ public class CaseWorkflowService {
     private final InvestigationProperties investigationProperties;
     private final KafkaTopicProperties kafkaTopicProperties;
     private final ObjectMapper objectMapper;
+    private final IdentityServiceClient identityServiceClient;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -61,13 +64,15 @@ public class CaseWorkflowService {
             OutboxEventRepository outboxRepository,
             InvestigationProperties investigationProperties,
             KafkaTopicProperties kafkaTopicProperties,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            IdentityServiceClient identityServiceClient) {
 
         this.caseRepository = caseRepository;
         this.outboxRepository = outboxRepository;
         this.investigationProperties = investigationProperties;
         this.kafkaTopicProperties = kafkaTopicProperties;
         this.objectMapper = objectMapper;
+        this.identityServiceClient = identityServiceClient;
     }
 
     // =========================================================
@@ -91,9 +96,28 @@ public class CaseWorkflowService {
         checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
+
         UUID previousAssignedTo = investigationCase.getAssignedTo();
 
-        stateMachine.claim(investigationCase, actor.id());
+        // Fetch analyst details from Identity Service.
+        // This call happens only when a case is claimed.
+        IdentityUserSummaryResponse analyst =
+                identityServiceClient.getUserSummary(actor.id());
+
+        // Ensure the returned profile belongs to the authenticated user.
+        if (!actor.id().equals(analyst.id())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Identity Service returned an incorrect analyst profile"
+            );
+        }
+
+        // Save analyst UUID and display name together.
+        stateMachine.claim(
+                investigationCase,
+                analyst.id(),
+                analyst.displayName()
+        );
 
         return persistWorkflow(
                 investigationCase,
@@ -129,6 +153,7 @@ public class CaseWorkflowService {
         checkVersion(investigationCase, request.expectedVersion());
 
         String fromStatus = investigationCase.getStatus().name();
+
         UUID previousAssignedTo = investigationCase.getAssignedTo();
 
         stateMachine.release(investigationCase);
@@ -460,6 +485,7 @@ public class CaseWorkflowService {
                 || auditAction == AuditAction.CASE_RELEASED) {
 
             auditDetails.put("previousAssignedTo", previousAssignedTo);
+
             auditDetails.put(
                     "newAssignedTo",
                     investigationCase.getAssignedTo()
@@ -620,6 +646,16 @@ public class CaseWorkflowService {
 
         var alert = investigationCase.getAlert();
 
+        AssignedAnalystResponse assignedAnalyst = null;
+
+        if (investigationCase.getAssignedTo() != null) {
+
+            assignedAnalyst = new AssignedAnalystResponse(
+                    investigationCase.getAssignedTo(),
+                    investigationCase.getAssignedToName()
+            );
+        }
+
         return new CaseWorkflowResponse(
                 investigationCase.getId(),
                 alert.getTransactionId(),
@@ -630,6 +666,7 @@ public class CaseWorkflowService {
                 investigationCase.getStatus(),
                 investigationCase.getOutcome(),
                 investigationCase.getAssignedTo(),
+                assignedAnalyst,
                 investigationCase.getVersion(),
                 investigationCase.getCreatedAt(),
                 investigationCase.getUpdatedAt(),

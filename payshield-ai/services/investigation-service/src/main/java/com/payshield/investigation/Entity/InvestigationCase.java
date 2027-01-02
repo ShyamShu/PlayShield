@@ -1,3 +1,4 @@
+
 package com.payshield.investigation.Entity;
 
 import java.time.Instant;
@@ -43,6 +44,9 @@ public class InvestigationCase {
     @Column(name = "assigned_to")
     private UUID assignedTo;
 
+    @Column(name = "assigned_to_name", length = 150)
+    private String assignedToName;
+
     @Version
     @Column(name = "version", nullable = false)
     private Long version;
@@ -69,9 +73,8 @@ public class InvestigationCase {
         this.updatedAt = this.createdAt;
     }
 
-    // =========================================================
     // GETTERS
-    // =========================================================
+
     public UUID getId() {
         return id;
     }
@@ -90,6 +93,10 @@ public class InvestigationCase {
 
     public UUID getAssignedTo() {
         return assignedTo;
+    }
+
+    public String getAssignedToName() {
+        return assignedToName;
     }
 
     public Long getVersion() {
@@ -112,16 +119,15 @@ public class InvestigationCase {
         return closedAt;
     }
 
-    // =========================================================
-    // PACKAGE-PRIVATE WORKFLOW MUTATIONS
-    // Only CaseStateMachine in this package should call these.
-    // =========================================================
-    void claim(UUID analystId) {
+    // WORKFLOW MUTATIONS
+
+    void claim(UUID analystId, String analystName) {
 
         Instant now = Instant.now();
 
         this.status = CaseStatus.IN_REVIEW;
         this.assignedTo = analystId;
+        this.assignedToName = analystName;
         this.updatedAt = now;
     }
 
@@ -131,17 +137,16 @@ public class InvestigationCase {
 
         this.status = CaseStatus.OPEN;
         this.assignedTo = null;
+        this.assignedToName = null;
         this.updatedAt = now;
     }
 
     void escalate() {
-
         this.status = CaseStatus.ESCALATED;
         this.updatedAt = Instant.now();
     }
 
     void deEscalate() {
-
         this.status = CaseStatus.IN_REVIEW;
         this.updatedAt = Instant.now();
     }

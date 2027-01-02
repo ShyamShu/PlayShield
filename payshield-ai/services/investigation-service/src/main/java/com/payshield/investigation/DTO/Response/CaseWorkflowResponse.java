@@ -17,9 +17,11 @@ public record CaseWorkflowResponse(
         CaseStatus status,
         CaseOutcome outcome,
         UUID assignedTo,
+        AssignedAnalystResponse assignedAnalyst,
         Long version,
         Instant createdAt,
         Instant updatedAt,
         Instant resolvedAt,
         Instant closedAt
-) {}
+) {
+}
